@@ -1,0 +1,389 @@
+{
+ "schema_version": "1.0",
+ "description": "Quirewise corpus owned by quirewise-tiff.",
+ "entries": [
+  {
+   "id": "tiff-tiled-01",
+   "url": "",
+   "license": "CC0-1.0",
+   "sha256": "4b82fdccc5252ae4d38e4291880fd96007e2453c588167c6dd30dffa7d4de976",
+   "size": 436,
+   "format": "tif",
+   "category": "ci",
+   "pii": false,
+   "redistribution": "redistributable",
+   "acquired_from": "synthetic",
+   "notes": "image provider: 16x12 tiled (16x16 tiles) LZW TIFF",
+   "path": "tests/data/ci/image/tiff_tiled_16x12.tif",
+   "expect": {
+    "read_ok": true,
+    "convert_targets": [
+     "png",
+     "docx"
+    ]
+   }
+  },
+  {
+   "id": "tiff-g4-01",
+   "url": "",
+   "license": "CC0-1.0",
+   "sha256": "1a02161b8fe4d26d5e2201709f88507470537f933792b9e11052096af1e2412f",
+   "size": 224,
+   "format": "tif",
+   "category": "ci",
+   "pii": false,
+   "redistribution": "redistributable",
+   "acquired_from": "synthetic",
+   "notes": "image provider: 64x48 Group 4 (T.6) CCITT compressed bilevel TIFF",
+   "path": "tests/data/ci/image/tiff_g4_64x48.tif",
+   "expect": {
+    "read_ok": true,
+    "convert_targets": [
+     "png",
+     "docx"
+    ]
+   }
+  },
+  {
+   "id": "tiff-g3-01",
+   "url": "",
+   "license": "CC0-1.0",
+   "sha256": "d9486902e0058a2105de1af4e6174532fd51a24626809896b44a54ad568901d3",
+   "size": 468,
+   "format": "tif",
+   "category": "ci",
+   "pii": false,
+   "redistribution": "redistributable",
+   "acquired_from": "synthetic",
+   "notes": "image provider: 64x48 one-dimensional Group 3 (T.4) Fax compressed TIFF",
+   "path": "tests/data/ci/image/tiff_g3_64x48.tif",
+   "expect": {
+    "read_ok": true,
+    "convert_targets": [
+     "png",
+     "docx"
+    ]
+   }
+  },
+  {
+   "id": "tiff-g32d-01",
+   "url": "",
+   "license": "CC0-1.0",
+   "sha256": "2a5cae7bdb77a135d82b35290603eaee977cd9151ab32aef2f85faaa757d5b5b",
+   "size": 615,
+   "format": "tif",
+   "category": "ci",
+   "pii": false,
+   "redistribution": "redistributable",
+   "acquired_from": "synthetic",
+   "notes": "image provider: 64x48 two-dimensional Group 3 (T.4) TIFF",
+   "path": "tests/data/ci/image/tiff_g32d_64x48.tif",
+   "expect": {
+    "read_ok": true,
+    "convert_targets": [
+     "png"
+    ]
+   }
+  },
+  {
+   "id": "tiff-float32-01",
+   "url": "",
+   "license": "CC0-1.0",
+   "sha256": "8bac946f762276dcfafc0d5754d5fe2064f382a7ad9046b79648cb1febce7437",
+   "size": 2634,
+   "format": "tif",
+   "category": "ci",
+   "pii": false,
+   "redistribution": "redistributable",
+   "acquired_from": "synthetic",
+   "notes": "image provider: 16x12 32-bit IEEE float RGB TIFF",
+   "path": "tests/data/ci/image/tiff_float32_16x12.tif",
+   "expect": {
+    "read_ok": true,
+    "convert_targets": [
+     "png"
+    ]
+   }
+  },
+  {
+   "id": "tiff-float32-gray-01",
+   "url": "",
+   "license": "CC0-1.0",
+   "sha256": "60aadcb9a89be12ff3b09bf73dd53516133d78c1b6e537eae8cfbdb6cb23fd1d",
+   "size": 974,
+   "format": "tif",
+   "category": "ci",
+   "pii": false,
+   "redistribution": "redistributable",
+   "acquired_from": "synthetic",
+   "notes": "image provider: 16x12 32-bit IEEE float grayscale TIFF",
+   "path": "tests/data/ci/image/tiff_gray_float_16x12.tif",
+   "expect": {
+    "read_ok": true,
+    "convert_targets": [
+     "png"
+    ]
+   }
+  },
+  {
+   "id": "tiff-cmyk-01",
+   "url": "",
+   "license": "CC0-1.0",
+   "sha256": "81868f11ec753aaf414c95b10ddf0cb59f7a9f35f8fa0e57c16cbfa3a900ba55",
+   "size": 1046,
+   "format": "tif",
+   "category": "ci",
+   "pii": false,
+   "redistribution": "redistributable",
+   "acquired_from": "synthetic",
+   "notes": "image provider: 16x12 8-bit CMYK TIFF",
+   "path": "tests/data/ci/image/tiff_cmyk8_16x12.tif",
+   "expect": {
+    "read_ok": true,
+    "convert_targets": [
+     "png"
+    ]
+   }
+  },
+  {
+   "id": "tiff-cmyk16-01",
+   "url": "",
+   "license": "CC0-1.0",
+   "sha256": "7f185b8ba370a189807714677d0fd41fd2c1627d7873c6d8df8b6bfd6bd09ec9",
+   "size": 416,
+   "format": "tif",
+   "category": "ci",
+   "pii": false,
+   "redistribution": "redistributable",
+   "acquired_from": "synthetic",
+   "notes": "image provider: 16x12 16-bit LZW CMYK TIFF",
+   "path": "tests/data/ci/image/tiff_cmyk16_16x12.tif",
+   "expect": {
+    "read_ok": true,
+    "convert_targets": [
+     "png"
+    ]
+   }
+  },
+  {
+   "id": "tiff-cmyk-jpeg-01",
+   "url": "",
+   "license": "CC0-1.0",
+   "sha256": "dba49fb401d672c84f3fbcb77cf950c0cd12b4f7d3adfb37d66c107ab82113cc",
+   "size": 730,
+   "format": "tif",
+   "category": "ci",
+   "pii": false,
+   "redistribution": "redistributable",
+   "acquired_from": "synthetic",
+   "notes": "image provider: 16x12 CMYK JPEG-compressed TIFF",
+   "path": "tests/data/ci/image/tiff_cmyk_jpeg_16x12.tif",
+   "expect": {
+    "read_ok": true,
+    "convert_targets": [
+     "png"
+    ]
+   }
+  },
+  {
+   "id": "tiff-pred3-32f-01",
+   "url": "",
+   "license": "CC0-1.0",
+   "sha256": "3f5102df3ef733176c1b276ceaf115b61252f5af8d118122c90d0066454d732d",
+   "size": 556,
+   "format": "tiff",
+   "category": "ci",
+   "pii": false,
+   "redistribution": "redistributable",
+   "acquired_from": "synthetic",
+   "notes": "image provider: TIFF predictor 3, LZW, 32-bit float",
+   "path": "tests/data/ci/image/tiff_pred3_lzw_32f.tif",
+   "expect": {
+    "read_ok": true,
+    "convert_targets": [
+     "png"
+    ]
+   }
+  },
+  {
+   "id": "tiff-pred3-64f-01",
+   "url": "",
+   "license": "CC0-1.0",
+   "sha256": "e22fec3466a6b09906f84bf86b49023d8e14e140542ace26dbad5dac1d666144",
+   "size": 712,
+   "format": "tiff",
+   "category": "ci",
+   "pii": false,
+   "redistribution": "redistributable",
+   "acquired_from": "synthetic",
+   "notes": "image provider: TIFF predictor 3, LZW, 64-bit float",
+   "path": "tests/data/ci/image/tiff_pred3_lzw_64f.tif",
+   "expect": {
+    "read_ok": true,
+    "convert_targets": [
+     "png"
+    ]
+   }
+  },
+  {
+   "id": "tiff-pred3-be-01",
+   "url": "",
+   "license": "CC0-1.0",
+   "sha256": "1e2f676768e7ebffcdf25cbd8b03538f66a13bf972640f3d9e91028c58e9cd33",
+   "size": 612,
+   "format": "tiff",
+   "category": "ci",
+   "pii": false,
+   "redistribution": "redistributable",
+   "acquired_from": "synthetic",
+   "notes": "image provider: TIFF predictor 3, big-endian, 32-bit float",
+   "path": "tests/data/ci/image/tiff_pred3_be_32f.tif",
+   "expect": {
+    "read_ok": true,
+    "convert_targets": [
+     "png"
+    ]
+   }
+  },
+  {
+   "id": "tiff-pred3-half-01",
+   "url": "",
+   "license": "CC0-1.0",
+   "sha256": "18cf5cb3bdc4e02a3fca88114dd32d5317375fc18f40fab10ef0f160f7e65282",
+   "size": 520,
+   "format": "tiff",
+   "category": "ci",
+   "pii": false,
+   "redistribution": "redistributable",
+   "acquired_from": "synthetic",
+   "notes": "image provider: TIFF predictor 3, LZW, half float",
+   "path": "tests/data/ci/image/tiff_pred3_lzw_16f.tif",
+   "expect": {
+    "read_ok": true,
+    "convert_targets": [
+     "png"
+    ]
+   }
+  },
+  {
+   "id": "tiff-bigtiff-01",
+   "url": "",
+   "license": "CC0-1.0",
+   "sha256": "ea177a8e9e1419783001491db554fd9effa5fc0e565e8495e2a5aa118049691e",
+   "size": 1552,
+   "format": "tiff",
+   "category": "ci",
+   "pii": false,
+   "redistribution": "redistributable",
+   "acquired_from": "synthetic",
+   "notes": "image provider: BigTIFF (43) with 64-bit offsets",
+   "path": "tests/data/ci/image/bigtiff_rgb_24x16.tif",
+   "expect": {
+    "read_ok": true,
+    "convert_targets": [
+     "png"
+    ]
+   }
+  },
+  {
+   "id": "tiff-ycbcr-01",
+   "url": "",
+   "license": "CC0-1.0",
+   "sha256": "e8c813cd3531a2d78dd4da1764966bf2cdfb0f836355159664673172198f2917",
+   "size": 1428,
+   "format": "tiff",
+   "category": "ci",
+   "pii": false,
+   "redistribution": "redistributable",
+   "acquired_from": "synthetic",
+   "notes": "image provider: 24x16 TIFF with photometric YCbCr",
+   "path": "tests/data/ci/image/tiff_ycbcr_24x16.tif",
+   "expect": {
+    "read_ok": true,
+    "convert_targets": [
+     "png"
+    ]
+   }
+  },
+  {
+   "id": "tiff-u32-01",
+   "url": "",
+   "license": "CC0-1.0",
+   "sha256": "1492c09d5fa90f41bcd51792859dd8e7667a994852b5f25e289e52023e0a295a",
+   "size": 4872,
+   "format": "tiff",
+   "category": "ci",
+   "pii": false,
+   "redistribution": "redistributable",
+   "acquired_from": "synthetic",
+   "notes": "image provider: 24x16 TIFF with 32-bit unsigned integer samples",
+   "path": "tests/data/ci/image/tiff_u32_24x16.tif",
+   "expect": {
+    "read_ok": true,
+    "convert_targets": [
+     "png"
+    ]
+   }
+  },
+  {
+   "id": "tiff-orient3-01",
+   "url": "",
+   "license": "CC0-1.0",
+   "sha256": "2a3685418321f3a632ef5329109a003ae2ae9da0f07fead16adf3185ae0ec99d",
+   "size": 2568,
+   "format": "tiff",
+   "category": "ci",
+   "pii": false,
+   "redistribution": "redistributable",
+   "acquired_from": "synthetic",
+   "notes": "image provider: 24x16 TIFF with orientation 3 (normalised to upright)",
+   "path": "tests/data/ci/image/tiff_orient3_24x16.tif",
+   "expect": {
+    "read_ok": true,
+    "convert_targets": [
+     "png"
+    ]
+   }
+  },
+  {
+   "id": "tiff-orient6-01",
+   "url": "",
+   "license": "CC0-1.0",
+   "sha256": "f260baad3e9c31d2058ad1fb8070c52de10af28da70c90ae516feb01b902a648",
+   "size": 2568,
+   "format": "tiff",
+   "category": "ci",
+   "pii": false,
+   "redistribution": "redistributable",
+   "acquired_from": "synthetic",
+   "notes": "image provider: 24x16 TIFF with orientation 6 (normalised to upright)",
+   "path": "tests/data/ci/image/tiff_orient6_24x16.tif",
+   "expect": {
+    "read_ok": true,
+    "convert_targets": [
+     "png"
+    ]
+   }
+  },
+  {
+   "id": "tiff-multipage-01",
+   "url": "",
+   "license": "CC0-1.0",
+   "sha256": "ec7ceb7de8107307d967f1b0419d8c620708a711ff81c5cfbfadf1fcca478453",
+   "size": 5152,
+   "format": "tiff",
+   "category": "ci",
+   "pii": false,
+   "redistribution": "redistributable",
+   "acquired_from": "synthetic",
+   "notes": "image provider: two-page 24x16 TIFF",
+   "path": "tests/data/ci/image/tiff_multipage_24x16.tif",
+   "expect": {
+    "read_ok": true,
+    "convert_targets": [
+     "png"
+    ]
+   }
+  }
+ ]
+}

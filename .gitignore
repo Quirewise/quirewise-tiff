@@ -1,0 +1,17 @@
+/build/
+/dist/
+CMakeFiles/
+CMakeCache.txt
+CMakeUserPresets.json
+*.o
+*.obj
+*.a
+*.lib
+*.exe
+*.dll
+*.pdb
+*.ilk
+cmake_install.cmake
+Testing/
+_work_*/
+__pycache__/

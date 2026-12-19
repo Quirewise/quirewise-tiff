@@ -1,0 +1,9 @@
+* text=auto eol=lf
+*.tif binary
+*.tiff binary
+*.rgb24 binary
+
+# Corpus fixtures are byte-exact (manifest sha256); never normalise EOL.
+corpus-manifest.json text eol=lf
+tests/fixtures/** -text
+tests/data/** -text

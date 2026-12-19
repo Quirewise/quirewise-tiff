@@ -1,0 +1,191 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  TYPES_URL: https://github.com/Quirewise/quirewise-types.git
+  CCITT_URL: https://github.com/Quirewise/quirewise-ccitt.git
+  DEFLATE_URL: https://github.com/Quirewise/quirewise-deflate.git
+  JPEG_URL: https://github.com/Quirewise/quirewise-jpeg.git
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        cc: [gcc, clang]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch declared dependencies
+        run: |
+          git clone --depth 1 "$TYPES_URL" workspace/quirewise-types
+          git clone --depth 1 "$CCITT_URL" workspace/quirewise-ccitt
+          git clone --depth 1 "$DEFLATE_URL" workspace/quirewise-deflate
+          git clone --depth 1 "$JPEG_URL" workspace/quirewise-jpeg
+          for d in types ccitt deflate jpeg; do
+            echo "$d $(git -C workspace/quirewise-$d rev-parse HEAD)"
+          done
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build
+          sudo apt-get install -y libtiff-tools imagemagick || true
+
+      - name: Configure (static)
+        run: |
+          cmake -S . -B build-static -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_C_COMPILER=${{ matrix.cc }} \
+            -DQUIREWISE_TYPES_SOURCE_DIR="$PWD/workspace/quirewise-types" \
+            -DQUIREWISE_CCITT_SOURCE_DIR="$PWD/workspace/quirewise-ccitt" \
+            -DQUIREWISE_DEFLATE_SOURCE_DIR="$PWD/workspace/quirewise-deflate" \
+            -DQUIREWISE_JPEG_SOURCE_DIR="$PWD/workspace/quirewise-jpeg"
+
+      - name: Build and test (static)
+        run: |
+          cmake --build build-static
+          ctest --no-tests=error --test-dir build-static --output-on-failure
+
+      - name: Install static and consume from the install tree
+        run: |
+          cmake --install build-static --prefix "$PWD/install-static"
+          cmake -S examples -B consumer-static -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_PREFIX_PATH="$PWD/install-static"
+          cmake --build consumer-static
+          ./consumer-static/qwtiff_consumer \
+            tests/data/ci/image/tiff_multipage_24x16.tif consumer-static/roundtrip.tif
+
+      - name: Configure, build and install shared
+        run: |
+          cmake -S . -B build-shared -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DQUIREWISE_TIFF_BUILD_SHARED=ON \
+            -DCMAKE_C_COMPILER=${{ matrix.cc }} \
+            -DQUIREWISE_TYPES_SOURCE_DIR="$PWD/workspace/quirewise-types" \
+            -DQUIREWISE_CCITT_SOURCE_DIR="$PWD/workspace/quirewise-ccitt" \
+            -DQUIREWISE_DEFLATE_SOURCE_DIR="$PWD/workspace/quirewise-deflate" \
+            -DQUIREWISE_JPEG_SOURCE_DIR="$PWD/workspace/quirewise-jpeg"
+          cmake --build build-shared
+          ctest --no-tests=error --test-dir build-shared --output-on-failure
+          cmake --install build-shared --prefix "$PWD/install-shared"
+          cmake -S examples -B consumer-shared -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_PREFIX_PATH="$PWD/install-shared"
+          cmake --build consumer-shared
+          LD_LIBRARY_PATH="$PWD/install-shared/lib" ./consumer-shared/qwtiff_consumer \
+            tests/data/ci/image/tiff_multipage_24x16.tif consumer-shared/roundtrip.tif
+
+      - name: Package and verify release bundle
+        run: |
+          python tools/make_release.py build --prefix "$PWD/install-static" \
+            --version 0.9.0 --platform linux-x64 --mode static \
+            --out "$PWD/dist" --deps-root "$PWD/workspace"
+          python tools/make_release.py build --prefix "$PWD/install-shared" \
+            --version 0.9.0 --platform linux-x64 --mode shared \
+            --out "$PWD/dist" --deps-root "$PWD/workspace"
+          python tools/make_release.py source --repo "$PWD" \
+            --deps-root "$PWD/workspace" --version 0.9.0 --out "$PWD/dist"
+          python tools/make_release.py verify --dist "$PWD/dist"
+          python tools/make_release.py verify-bundle \
+            --archive "$PWD/dist/quirewise-tiff-0.9.0-linux-x64-static.zip"
+          python tools/make_release.py verify-bundle \
+            --archive "$PWD/dist/quirewise-tiff-0.9.0-linux-x64-shared.zip"
+          python tools/make_release.py verify-bundle \
+            --archive "$PWD/dist/quirewise-tiff-0.9.0-src.tar.gz"
+          sha256sum -c "$PWD/dist/SHA256SUMS"
+
+  macos:
+    runs-on: macos-15-intel
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch declared dependencies
+        run: |
+          git clone --depth 1 "$TYPES_URL" workspace/quirewise-types
+          git clone --depth 1 "$CCITT_URL" workspace/quirewise-ccitt
+          git clone --depth 1 "$DEFLATE_URL" workspace/quirewise-deflate
+          git clone --depth 1 "$JPEG_URL" workspace/quirewise-jpeg
+          for d in types ccitt deflate jpeg; do
+            echo "$d $(git -C workspace/quirewise-$d rev-parse HEAD)"
+          done
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install build tools
+        run: brew install ninja
+
+      - name: Configure, build and test
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DQUIREWISE_TYPES_SOURCE_DIR="$PWD/workspace/quirewise-types" \
+            -DQUIREWISE_CCITT_SOURCE_DIR="$PWD/workspace/quirewise-ccitt" \
+            -DQUIREWISE_DEFLATE_SOURCE_DIR="$PWD/workspace/quirewise-deflate" \
+            -DQUIREWISE_JPEG_SOURCE_DIR="$PWD/workspace/quirewise-jpeg"
+          cmake --build build
+          ctest --no-tests=error --test-dir build --output-on-failure
+
+      - name: Install static and consume from the install tree
+        run: |
+          cmake --install build --prefix "$PWD/install-static"
+          cmake -S examples -B consumer-static -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_PREFIX_PATH="$PWD/install-static"
+          cmake --build consumer-static
+          ./consumer-static/qwtiff_consumer \
+            tests/data/ci/image/tiff_multipage_24x16.tif consumer-static/roundtrip.tif
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch declared dependencies
+        run: |
+          git clone --depth 1 https://github.com/Quirewise/quirewise-types.git workspace/quirewise-types
+          git clone --depth 1 https://github.com/Quirewise/quirewise-ccitt.git workspace/quirewise-ccitt
+          git clone --depth 1 https://github.com/Quirewise/quirewise-deflate.git workspace/quirewise-deflate
+          git clone --depth 1 https://github.com/Quirewise/quirewise-jpeg.git workspace/quirewise-jpeg
+          foreach ($d in "types","ccitt","deflate","jpeg") {
+            Write-Host "$d $(git -C workspace/quirewise-$d rev-parse HEAD)"
+          }
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Configure and build
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release `
+            -DQUIREWISE_TYPES_SOURCE_DIR="$PWD/workspace/quirewise-types" `
+            -DQUIREWISE_CCITT_SOURCE_DIR="$PWD/workspace/quirewise-ccitt" `
+            -DQUIREWISE_DEFLATE_SOURCE_DIR="$PWD/workspace/quirewise-deflate" `
+            -DQUIREWISE_JPEG_SOURCE_DIR="$PWD/workspace/quirewise-jpeg"
+          cmake --build build --config Release
+
+      - name: Test
+        run: ctest --no-tests=error --test-dir build -C Release --output-on-failure
+
+      - name: Install static and consume from the install tree
+        run: |
+          cmake --install build --config Release --prefix "$PWD/install-static"
+          cmake -S examples -B consumer-static -DCMAKE_BUILD_TYPE=Release `
+            -DCMAKE_PREFIX_PATH="$PWD/install-static"
+          cmake --build consumer-static --config Release
+          .\consumer-static\Release\qwtiff_consumer.exe `
+            tests/data/ci/image/tiff_multipage_24x16.tif consumer-static/roundtrip.tif

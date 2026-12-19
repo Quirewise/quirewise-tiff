@@ -1,0 +1,515 @@
+{
+  "schema_version": "1.0",
+  "generated_at": "2026-12-16",
+  "baseline": {
+    "repo_heads": {
+      "quirewise-tiff": "f8f2adc61c9ba1e13fa6157713815f3e6c369a9e",
+      "quirewise-image": "2a3c34121142dd0a7f355fdda22af525e07bc408",
+      "quirewise-types": "348667a85e6fc3d6ef9dce7ca5db4cf477d7c1f3",
+      "quirewise-ccitt": "d240564d6424556bdf21593f7b66c03de2fbe577",
+      "quirewise-deflate": "33fbf844adc067986e44f3b875e03fd476c5b819",
+      "quirewise-jpeg": "ac85095d597d801cef8dd45f9d25a38e988836af",
+      "corpus-fixtures": "2b75153a99e6b51fda87bb49410d26559f1c2e61"
+    },
+    "toolchain": "Windows x64; gcc 15.2.0 (MSYS2 MinGW-w64); cmake 3.29.2; ninja 1.12.0; Python 3.14.8; ImageMagick 7.1.2-25; libtiff 4.7.1 tiffinfo",
+    "method": "Tests and offline cross-checks executed from the release verification workspace against the committed repository f8f2adc61c9ba1e13fa6157713815f3e6c369a9e (parent bb38b7725d5a048c33119e8f365e98f11f4dd8fb). Sample hashes from tests/data/corpus.json and artifacts-sha256.txt. Offline tools are verification-only, not build/runtime/required-test dependencies."
+  },
+  "entries": [
+    {
+      "format": "tiff",
+      "owner_repo": "quirewise-tiff",
+      "card": "TIFF capability matrix",
+      "probe": {
+        "status": "已实现并实测",
+        "note": "II* 小端 / MM 大端经典 TIFF，BigTIFF(43) 头部与首个 IFD 范围；非 TIFF、过短、IFD 越界返回 0。",
+        "evidence": {
+          "test_name": "quirewise_tiff_test::test_identity/test_fixtures/test_negative_cases; quirewise_tiff_tool probe",
+          "sample_sha256": [
+            "1a02161b8fe4d26d5e2201709f88507470537f933792b9e11052096af1e2412f",
+            "ea177a8e9e1419783001491db554fd9effa5fc0e565e8495e2a5aa118049691e",
+            "1e2f676768e7ebffcdf25cbd8b03538f66a13bf972640f3d9e91028c58e9cd33",
+            "35b1afb98563fbbf90da5e9178a18241f406966b7c5af7a50561804b6fe24c3e"
+          ],
+          "command": "ctest --test-dir build-static -R quirewise_tiff --output-on-failure",
+          "date": "2026-12-16",
+          "exit_code": 0,
+          "log_path": "logs/ctest-tiff.log"
+        }
+      },
+      "parse": {
+        "status": "已实现并实测",
+        "note": "经典 32 位与 BigTIFF 64 位 IFD 链、标签类型 1–13/16–18、条带/瓦片表、预测器、方向、调色板、JPEGTables、ExtraSamples、T4/T6 选项；页数、页信息（不解码像素）、环检测、越界页 INVALID_ARGUMENT；1,000,000 页上限。",
+        "evidence": {
+          "test_name": "quirewise_tiff_test::test_fixtures (page_info), test_crafted_reads, test_negative_cases (cycle/out-of-range); quirewise_tiff_fuzz_smoke",
+          "sample_sha256": [
+            "ec7ceb7de8107307d967f1b0419d8c620708a711ff81c5cfbfadf1fcca478453",
+            "4b82fdccc5252ae4d38e4291880fd96007e2453c588167c6dd30dffa7d4de976",
+            "e22fec3466a6b09906f84bf86b49023d8e14e140542ace26dbad5dac1d666144",
+            "f260baad3e9c31d2058ad1fb8070c52de10af28da70c90ae516feb01b902a648",
+            "4d3f2986bcdd612b70f63c25c99ebf8d78d62e2549e8d7e8f4059f3f08d7c7b7"
+          ],
+          "command": "ctest --test-dir build-static -R quirewise_tiff --output-on-failure",
+          "date": "2026-12-16",
+          "exit_code": 0,
+          "log_path": "logs/ctest-tiff.log"
+        }
+      },
+      "decode": {
+        "status": "已实现并实测",
+        "note": "解码归一化为 8 位 GRAY8/RGB24；位深 1/2/4/8/16/32 无符号与 16/32/64 位浮点；NONE/PackBits/LZW/Deflate(8 zlib, 32946 zlib 或 raw)/CCITT G3 1D+2D/G4/JPEG(6/7，含 JPEGTables 与 CMYK+JPEG)；灰度/RGB/调色板/CMYK/YCbCr；预测器 1/2/3；FillOrder 1/2；方向 1–8；alpha 按历史规则合白；条带/瓦片/多页。独立样本含 PackBits、4 位调色板、4 位灰度与 JPEGTables。",
+        "evidence": {
+          "test_name": "quirewise_tiff_test::test_fixtures (19 corpus + 6 extra = 25 文件/26 页 vs 25 参考), test_crafted_reads (2-bit, 4-bit palette, 8-bit alpha, fill-order-2, BE 16-bit, raw Deflate); offline oracle ImageMagick 7.1.2 + tiffinfo 4.7.1 (27/27)",
+          "sample_sha256": [
+            "4b82fdccc5252ae4d38e4291880fd96007e2453c588167c6dd30dffa7d4de976",
+            "1a02161b8fe4d26d5e2201709f88507470537f933792b9e11052096af1e2412f",
+            "d9486902e0058a2105de1af4e6174532fd51a24626809896b44a54ad568901d3",
+            "2a5cae7bdb77a135d82b35290603eaee977cd9151ab32aef2f85faaa757d5b5b",
+            "8bac946f762276dcfafc0d5754d5fe2064f382a7ad9046b79648cb1febce7437",
+            "60aadcb9a89be12ff3b09bf73dd53516133d78c1b6e537eae8cfbdb6cb23fd1d",
+            "81868f11ec753aaf414c95b10ddf0cb59f7a9f35f8fa0e57c16cbfa3a900ba55",
+            "7f185b8ba370a189807714677d0fd41fd2c1627d7873c6d8df8b6bfd6bd09ec9",
+            "dba49fb401d672c84f3fbcb77cf950c0cd12b4f7d3adfb37d66c107ab82113cc",
+            "3f5102df3ef733176c1b276ceaf115b61252f5af8d118122c90d0066454d732d",
+            "e22fec3466a6b09906f84bf86b49023d8e14e140542ace26dbad5dac1d666144",
+            "1e2f676768e7ebffcdf25cbd8b03538f66a13bf972640f3d9e91028c58e9cd33",
+            "18cf5cb3bdc4e02a3fca88114dd32d5317375fc18f40fab10ef0f160f7e65282",
+            "ea177a8e9e1419783001491db554fd9effa5fc0e565e8495e2a5aa118049691e",
+            "e8c813cd3531a2d78dd4da1764966bf2cdfb0f836355159664673172198f2917",
+            "1492c09d5fa90f41bcd51792859dd8e7667a994852b5f25e289e52023e0a295a",
+            "2a3685418321f3a632ef5329109a003ae2ae9da0f07fead16adf3185ae0ec99d",
+            "f260baad3e9c31d2058ad1fb8070c52de10af28da70c90ae516feb01b902a648",
+            "ec7ceb7de8107307d967f1b0419d8c620708a711ff81c5cfbfadf1fcca478453",
+            "6b8d0d560e05852ea41d8a3ed889062295c130b734a97d01e303423d84d87aaa",
+            "a1fa0abdd76d21481ea08240f3152747c56589ed747adcb24a237b9763f150f8",
+            "35b1afb98563fbbf90da5e9178a18241f406966b7c5af7a50561804b6fe24c3e",
+            "4d3f2986bcdd612b70f63c25c99ebf8d78d62e2549e8d7e8f4059f3f08d7c7b7",
+            "c26eedd6ce4e18ce00030c35ce8e61b1741d2e2bf0c7a0719b84aa9ca1b5d578",
+            "e468b3b7e8eee6063b192135f19f58a5843b3401a93b119293296f3ac85daf19"
+          ],
+          "command": "ctest --test-dir build-static -R quirewise_tiff --output-on-failure",
+          "date": "2026-12-16",
+          "exit_code": 0,
+          "log_path": "logs/ctest-tiff.log; logs/oracle-crosscheck.log"
+        }
+      },
+      "encode": {
+        "status": "已实现并实测",
+        "note": "真实写入：GRAY8/RGB24/GRAY16/RGB48；经典 TIFF 与 BigTIFF；II/MM；条带与瓦片；auto/NONE/Deflate/PackBits/LZW/CCITT G3 1D+2D/G4；预测器 1/2；方向标签 1–8；单页与多页。auto 复现历史 Image 写出行为（可压缩时 Deflate，否则 NONE）。JPEG、alpha、浮点、调色板/CMYK/YCbCr、2/4/32/64 位、预测器 3、瓦片 CCITT 写出明确不支持。",
+        "evidence": {
+          "test_name": "quirewise_tiff_encode_test (单页 43 例 + 多页 11 例 + 错误路径); tools/check_encode.py offline matrix (49 例，逐例 tiffinfo + ImageMagick 回读); quirewise_tiff_tool encode; consumer round trip",
+          "sample_sha256": [
+            "ae3f3a61a0dede4606dd9c76017cbd91a17b6b30b46ea524f0b17746e45f6663",
+            "0a144f1a5027365066e19e9e69109dfdda8902cced0e70a58566a7aca51cf7e2",
+            "69c3af4c810eab240599b5d8e48edfe6b207e77675a2316a878d67ad454c6a94",
+            "51058191e0170d1eaa5e80ec2042e2ff8b09953c1ddc50b6700af466369a56ea",
+            "ea188d30ce6b2d256227f6a484702723bb1dfb2af9c64a34d737d9398f6ca402",
+            "e01acb41540c88460bd8f824e72e10b26347912e93596e5444f1de5edca1dcac",
+            "4d7f0cf734a84f6a6bf9431c520bc6eb9c0978dcf7c870e769b8cbd15731f76b",
+            "53dde3870be49c4ae981468cfb0cdb7f71f714e9fd2e0c7ffbf5dd3fa0d2eba3",
+            "74c393927558c86cf00a09bf0b35e547640e9d588b25aba52161a20a76001391",
+            "4393e06bc2c692f140d8245bf43d1678b5917d5ca497f46803c622e03b097702",
+            "1e715b006a590b3abef8d2bae3d56bc8bce2efbc14c22f41392b1bacc5c163c3",
+            "931022fc3fc2a1a2a8ee5a82ff8a216598cfb3721321af9e3c760b975971e58d",
+            "1ceb19ad42ba37f4fb00fc88cdaf4dff20a621b41889bf1e316adbabd98921b9",
+            "86228809a2655f2aef10a48dfdb1f9db0167b8a14abca601f096916dea8f5345",
+            "736888f1355e99d514a3e73facd21e9a3186a3542dd1342d8da8f24cef2dcc0a",
+            "9760eaabb19977cc8e448d48403808306a3629705f26b0437efc363c1875bdff",
+            "d9a9ad3838be497cb17dd9cd13f53e073ccec5072053e5904c5ffc42742b3040",
+            "4cc438e8f5c13f3cf1c6dea352d752d820a049bf078e6c43d7b7d98f1eda04b3",
+            "7b87ffc8405ee27f7e3ea558cce7c14d0d31fc83dfc46c61e9b2d4cff9311540",
+            "efa9a4a2ac2464757f7455f14791ac9f5358e7afd570643cef01a8cd41345853",
+            "fb121221d68b67380019bb681bcc573d3ced066480ed3368a7100872694fe6c6",
+            "488eb6d70ed5c55fcedb9d44a98e2db5f19560fb98d8948b5c07cb481a6a9133",
+            "cef2f544cbed1e43b4b85b80a701d664b4cef578f2d02bc6365e4fcac22202f0",
+            "9b61aa47184b3a784553c8b7b0c153d77f36d87bbe5eb7c43ed8f7941ff19d0e",
+            "741c60e2a7630ba1ebf019318d538024cf2e85135f3825496f8dea649aa4fa48",
+            "1ce42516677abfd5d9969bf74305a05d658f850145e8a2c959d0b7550c81d051",
+            "a0c11259df8ecf3d65bc68161cefc354885ca1b73906ce2065264233b9f20fb3",
+            "fc97d691fd9356f34920caf0dd6c5d7400345da7fc8843a2aa4e66b1fd2f96e4"
+          ],
+          "command": "ctest --test-dir build-static -R quirewise_tiff --output-on-failure",
+          "date": "2026-12-16",
+          "exit_code": 0,
+          "log_path": "logs/ctest-tiff.log; logs/encode-matrix-crosscheck.log; logs/lzw-stress-crosscheck.log; logs/oracle-crosscheck.log"
+        }
+      },
+      "animation": {
+        "status": "不支持",
+        "note": "不支持（N/A；不列入后续扩展清单）：TIFF/BigTIFF 不定义帧时长/循环/动画合成；本仓不提供动画 API，也不以占位计入支持。",
+        "evidence": {
+          "test_name": "capability review: supported tags contain no frame-delay tag; multipage fixture round trip covers page semantics only",
+          "sample_sha256": [
+            "ec7ceb7de8107307d967f1b0419d8c620708a711ff81c5cfbfadf1fcca478453"
+          ],
+          "command": "ctest --test-dir build-static -R quirewise_tiff --output-on-failure",
+          "date": "2026-12-16",
+          "exit_code": 0,
+          "log_path": "logs/ctest-tiff.log"
+        }
+      },
+      "multipage": {
+        "status": "已实现并实测",
+        "note": "已实现并实测（不是扩展项）：主 IFD 链顺序，页索引 0..N-1；无图层语义（图层/帧索引 N/A）；SubIFD/EXIF 目录列为扩展项 X11。",
+        "evidence": {
+          "test_name": "quirewise_tiff_test (tiff_multipage_24x16.tif 2 页); quirewise_tiff_encode_test (mp-none/deflate/lzw/lzw-pred2/packbits/tile8/be/bigtiff/g4/g3-2d/rows5); consumer round trip",
+          "sample_sha256": [
+            "ec7ceb7de8107307d967f1b0419d8c620708a711ff81c5cfbfadf1fcca478453",
+            "d9a9ad3838be497cb17dd9cd13f53e073ccec5072053e5904c5ffc42742b3040",
+            "4cc438e8f5c13f3cf1c6dea352d752d820a049bf078e6c43d7b7d98f1eda04b3",
+            "efa9a4a2ac2464757f7455f14791ac9f5358e7afd570643cef01a8cd41345853",
+            "fb121221d68b67380019bb681bcc573d3ced066480ed3368a7100872694fe6c6",
+            "488eb6d70ed5c55fcedb9d44a98e2db5f19560fb98d8948b5c07cb481a6a9133"
+          ],
+          "command": "ctest --test-dir build-static -R quirewise_tiff --output-on-failure",
+          "date": "2026-12-16",
+          "exit_code": 0,
+          "log_path": "logs/ctest-tiff.log; logs/consumer-static.log; logs/consumer-shared.log"
+        }
+      },
+      "partial_support": {
+        "bit_depth": "读：1/2/4/8/16/32 位无符号整数、16/32/64 位 IEEE 浮点；写：1 位（仅 CCITT 二值化）、8/16 位无符号整数；解码输出统一归一化为 8 位。",
+        "subsampling": "非压缩 YCbCr 仅 1x1；JPEG 子采样由 quirewise-jpeg 处理；CMYK/YCbCr 转 RGB 不做 ICC/色彩管理（CMYK 沿用历史公式，与参考差 ≤1）。",
+        "subsets": "PlanarConfiguration=1（chunky）仅支持；T6Options 必须 0；T4Options 仅使用 bit0（2D）；JPEG 算术/12 位/无损不支持（quirewise-jpeg 限制）；不遍历 SubIFD；不应用 ICC。",
+        "limits": "读写宽/高 ≤32768、单页像素 ≤20,000,000；页数 ≤1,000,000；写块数 ≤1,000,000；经典 TIFF 输出偏移需在 32 位内；BigTIFF 64 位偏移。",
+        "layers": "N/A（TIFF 无图层语义；不解析 SubIFD 作为图层）。",
+        "frame_index": "N/A（多页静态图；页索引=IFD 顺序 0..N-1，无帧时长/动画）。"
+      },
+      "overall_status": "已实现并实测",
+      "evidence": {
+        "test_name": "quirewise_tiff_test, quirewise_tiff_encode_test, quirewise_tiff_fuzz_smoke, quirewise_tiff_tool; offline ImageMagick 7.1.2 + libtiff 4.7.1 cross-checks; clean-install static/shared consumers",
+        "sample_sha256": [
+          "ea177a8e9e1419783001491db554fd9effa5fc0e565e8495e2a5aa118049691e",
+          "ec7ceb7de8107307d967f1b0419d8c620708a711ff81c5cfbfadf1fcca478453",
+          "1a02161b8fe4d26d5e2201709f88507470537f933792b9e11052096af1e2412f",
+          "1e2f676768e7ebffcdf25cbd8b03538f66a13bf972640f3d9e91028c58e9cd33",
+          "dba49fb401d672c84f3fbcb77cf950c0cd12b4f7d3adfb37d66c107ab82113cc",
+          "d9a9ad3838be497cb17dd9cd13f53e073ccec5072053e5904c5ffc42742b3040",
+          "86228809a2655f2aef10a48dfdb1f9db0167b8a14abca601f096916dea8f5345",
+          "1e715b006a590b3abef8d2bae3d56bc8bce2efbc14c22f41392b1bacc5c163c3"
+        ],
+        "command": "ctest --test-dir build-static --output-on-failure",
+        "date": "2026-12-16",
+        "exit_code": 0,
+        "log_path": "logs/ctest-all.log; logs/oracle-crosscheck.log; logs/encode-matrix-crosscheck.log; logs/tiff-static-from-installed.log; logs/tiff-shared-from-installed.log; logs/release-package.log"
+      },
+      "known_gaps": [
+        "详见 docs/capabilities.md 与 capability-matrix.json extension_backlog（X01–X21）：全部未支持/未验标准特性均保留，不计为已支持、无占位成功路径。",
+        "P1：JPEG 写（X01）、Alpha 写出（X02）、PlanarConfiguration=2 读取（X03）、12 位及更多整数位深/混合位深读取（X04）、16 位/浮点输出解码 API（X05）。",
+        "P2：调色板/CMYK/YCbCr 写出（X06）、浮点/2/4/32/64 位写出（X07）、预测器 3 写出（X08）、瓦片 CCITT 与瓦片 1/2/4 位读写（X09）、T6Options≠0 与 T4Options 其余位（X10）、SubIFD/EXIF 目录（X11）、ICC/色彩管理（X12）、JPEG 算术/12 位/无损流（X13）、非 1×1 非压缩 YCbCr 读取（X14）、多额外样本/扩展通道（X15）。",
+        "P3：大文件/极限资源验证（X16）、平台实机与 CI（X17）、sanitizer/fuzz/性能（X18）、语料扩展（X19）、流式/增量 I/O 与 API/ABI 增强（X20）、编码器质量/性能优化（X21）。",
+        "动画：不支持（N/A，不列入扩展清单）；多页：已实现并实测（非扩展项）。",
+        "本轮本地验证为 Windows x64 MinGW gcc 15.2；Linux/macOS/MSVC、ASan/LSan/UBSan 未运行（见 X17/X18）。"
+      ],
+      "dependencies": [
+        {
+          "package": "quirewise-types",
+          "commit": "348667a85e6fc3d6ef9dce7ca5db4cf477d7c1f3",
+          "license": "MIT"
+        },
+        {
+          "package": "quirewise-ccitt",
+          "commit": "d240564d6424556bdf21593f7b66c03de2fbe577",
+          "license": "MIT"
+        },
+        {
+          "package": "quirewise-deflate",
+          "commit": "33fbf844adc067986e44f3b875e03fd476c5b819",
+          "license": "MIT"
+        },
+        {
+          "package": "quirewise-jpeg",
+          "commit": "ac85095d597d801cef8dd45f9d25a38e988836af",
+          "license": "MIT"
+        }
+      ],
+      "verification": {
+        "platform": "Windows 10/11 x64 (MSYS2 MinGW-w64 gcc 15.2.0), cmake 3.29.2, ninja 1.12.0",
+        "ctest_tiff": "4/4 passed",
+        "ctest_all": "17/17 passed (含依赖包测试)",
+        "oracle": "25 个独立 TIFF 样本（26 页）+ 1 个合成 32946 样本 vs ImageMagick 7.1.2（容差：CMYK ≤1, JPEGTables 样本 ≤8, 其他 0）；27/27 通过",
+        "encode_matrix": "49 个写出变体：自有解码回读 + tiffinfo + ImageMagick 回读；49/49 通过",
+        "lzw_stress": "8 个 256x256/320x200 LZW 压力例（触发码宽 9→12 与字典 Clear）；0 失败",
+        "clean_install": "静态与动态分别从已安装包配置最小 C11 consumer；关闭 Image/SDK/CLI；均运行成功；DLL 仅导入 KERNEL32/msvcrt，导出 11 个 qwtiff_* 符号",
+        "release": "static/shared zip + SHA256SUMS；verify/verify-bundle 通过；篡改后 verify=1 且 verify-bundle=1",
+        "fuzz": "21 个夹具 × (16 类截断/比例 + 80 次确定性变异 + 2 类垃圾/伪头 + 全量解码) ≈ 2,079 次 decode 调用；0 失败",
+        "independent_samples": "19 G08 语料 + 6 补充夹具（含独立 ImageMagick PackBits、4 位调色板、4 位灰度）；25 参考",
+        "release_archives": [
+          {
+            "name": "quirewise-tiff-0.9.0-src.tar.gz",
+            "kind": "source",
+            "bytes": 223580,
+            "sha256": "f21abb98618266c0562446ac95df4b4dd336ab68a5d1c5db25458eaafeccc263",
+            "files": 183
+          },
+          {
+            "name": "quirewise-tiff-0.9.0-src.zip",
+            "kind": "source",
+            "bytes": 284876,
+            "sha256": "11c931ff9ccb645eb7063566f5c3e238de4fd1645711a9afc482eb5c13f4a81f",
+            "files": 183
+          },
+          {
+            "name": "quirewise-tiff-0.9.0-win-x64-static.zip",
+            "kind": "static",
+            "bytes": 359055,
+            "sha256": "fee00e000dac543e24098c96a9f3f765632bd5c526712517b51b9f285092259e",
+            "files": 51
+          },
+          {
+            "name": "quirewise-tiff-0.9.0-win-x64-shared.zip",
+            "kind": "shared",
+            "bytes": 354220,
+            "sha256": "e69ca256112ec1de651881197a7dce295a1ea1b2b7c786a7284693fc21227f2c",
+            "files": 52
+          }
+        ],
+        "c_fix2_release_archives": [
+          {
+            "name": "quirewise-tiff-0.9.0-src.tar.gz",
+            "kind": "source",
+            "bytes": 226092,
+            "sha256": "484ed40146fa871bfd04eeec71baa23b48dbbab86517a65203f00ff3ee85b1d2",
+            "files": 183
+          },
+          {
+            "name": "quirewise-tiff-0.9.0-src.zip",
+            "kind": "source",
+            "bytes": 287409,
+            "sha256": "0f1045ad1552e281d645312b38bbaa5fffdad67cacdc8bf8bdca3285553bc3ae",
+            "files": 183
+          },
+          {
+            "name": "quirewise-tiff-0.9.0-win-x64-static.zip",
+            "kind": "static",
+            "bytes": 360207,
+            "sha256": "57c9a3ae6abccacc2ae942f279fc447104a4aad83ef843cbb6de46f593d39609",
+            "files": 51
+          },
+          {
+            "name": "quirewise-tiff-0.9.0-win-x64-shared.zip",
+            "kind": "shared",
+            "bytes": 355348,
+            "sha256": "b1f370a2f2c3f76fc4bc149f872b1085456172456b0e915cbd81486104dc9727",
+            "files": 52
+          }
+        ],
+        "c_fix2_zig_guard_release_archives": [
+          {
+            "name": "quirewise-tiff-0.9.0-src.tar.gz",
+            "kind": "source",
+            "bytes": 226426,
+            "sha256": "15c161e8347fec7617ecab8c97036d26b00b9d66d922cf0ee1b126d9f88aba47",
+            "files": 183
+          },
+          {
+            "name": "quirewise-tiff-0.9.0-src.zip",
+            "kind": "source",
+            "bytes": 287763,
+            "sha256": "83e0b3ec0701349eacab50b465bf4d38412b847214bf211ef35b331c4f0e24b7",
+            "files": 183
+          },
+          {
+            "name": "quirewise-tiff-0.9.0-win-x64-static.zip",
+            "kind": "static",
+            "bytes": 360426,
+            "sha256": "8fa609200462bc3503533943c9de934904a7014b2d19ebab49f8165291b14b21",
+            "files": 51
+          },
+          {
+            "name": "quirewise-tiff-0.9.0-win-x64-shared.zip",
+            "kind": "shared",
+            "bytes": 355567,
+            "sha256": "9347b260a4da1ec2895c466f92f4ddc8f65b37dce72b0ee5e8b6d5ac287efbc4",
+            "files": 52
+          }
+        ],
+        "c_fix2_zig_guard_rework": "At commit 4b913f0323bb1ba65efb31642edc6edcb3a592fc: CMake CheckLinkerFlag probes -Wl,--no-insert-timestamp for MinGW GCC and /Brepro for MSVC, applying it only when accepted (Zig CC 0.17.1 probe fails and builds without it); GCC two independent fresh-clone builds give identical 4-archive dist SHA256SUMS 953a57b6b17adb529afd4c7526330b00518f1728594511117384eb74e4aebc2f; CTest 17/17 static and shared on both GCC and Zig CC 0.17.1 (restores default static tifftool); verify 4/4, verify-bundle src.tar.gz 183 files, tamper rejected; archive/tree scans CRLF=0/BOM=0/non-UTF-8=0.",
+        "governance": {
+          "local_equivalent_exit": 0,
+          "problems": 0,
+          "warnings": 4,
+          "real_gate": "not run (unverified)",
+          "independent_reverification": "pending for final Zig-guard candidate 4b913f0323bb1ba65efb31642edc6edcb3a592fc (independent verification not yet done; prior candidate 54482cf8e9a2c70003935a69ffbe6a73b07db3c3 passed verify-c2b with low reserves)"
+        },
+        "replay_after_governance_patch": "At commit bb38b77: configure/build/ctest 17/17 (TIFF 4/4); oracle 27/27; encode matrix 49/49; LZW stress 8/8; clean-install static/shared consumers 0/0/0; DLL exports 11/imports 2; release verify 0 (2 files), verify-bundle 0 (47/48), tamper 1/1; matrix schema validation 0 (backlog 21).",
+        "f5_f7_rework": "At commit f8f2adc61c9ba1e13fa6157713815f3e6c369a9e: EOL worktree/index/fresh-clone CRLF=0/BOM=0/non-UTF-8=0; source archive built from clean git HEAD + pinned deps; empty-dir source rebuild CTest 17/17; extracted static/shared consumer configure/build/run 0/0/0; verify 4/4, verify-bundle 4/4 (183/183/51/52 files), tamper rejected for source/static/shared (+1 unexpected file).",
+        "c_fix2_rework": "At commit 54482cf8e9a2c70003935a69ffbe6a73b07db3c3: source archive and static/shared bundles built by tools/make_release.py build-all from the unmodified extracted source archive; source/static/shared archives CRLF=0/BOM=0/non-UTF-8=0; CTest 17/17 static and shared; two independent builds produce identical SHA256SUMS (6c70d82ced26caf844866999d3934f6e16b31a1292d6519f9b26ce1acb517214); verify 4/4, verify-bundle 4/4, tamper rejected; extracted static/shared consumers configure/build/run 0/0/0 (452-byte round trip); libquirewise_tiff.dll and tifftool.exe PE TimeDateStamp=0."
+      },
+      "extension_backlog": [
+        {
+          "id": "X01",
+          "priority": "P1",
+          "standard": "TIFF 6.0 §13 JPEG（tag 259 = 7 / 6）、JPEGTables (347)",
+          "feature": "JPEG 写：基线 JPEG 条带/瓦片编码、JPEGTables 生成、CMYK+JPEG 写出、质量参数",
+          "status": "不支持",
+          "note": "依赖 `quirewise-jpeg` 编码器并需实现缩短流/表合并与 TIFF 封装；当前只读"
+        },
+        {
+          "id": "X02",
+          "priority": "P1",
+          "standard": "TIFF 6.0 tag 338 ExtraSamples / Alpha 约定",
+          "feature": "Alpha 写出：GRAY+alpha、RGBA32、Associated/Unassociated 选项",
+          "status": "不支持",
+          "note": "当前解码把 alpha 合白；写出接口无 alpha 像素格式"
+        },
+        {
+          "id": "X03",
+          "priority": "P1",
+          "standard": "TIFF 6.0 tag 284 PlanarConfiguration = 2",
+          "feature": "分平面（PlanarConfiguration=2）读取，条带/瓦片按平面组织",
+          "status": "不支持",
+          "note": "当前只支持 chunky（=1）；需要按平面重排与每平面块表"
+        },
+        {
+          "id": "X04",
+          "priority": "P1",
+          "standard": "TIFF 6.0 tags 258/339（BitsPerSample/SampleFormat）",
+          "feature": "12 位及更多整数位深读取（12 位、24 位整数、有符号、每通道不同位深）",
+          "status": "不支持",
+          "note": "当前读 1/2/4/8/16/32 无符号与 16/32/64 浮点，且要求各通道位深一致"
+        },
+        {
+          "id": "X05",
+          "priority": "P1",
+          "standard": "API/ABI（`QwTiffImage` 输出契约）",
+          "feature": "16 位/浮点输出解码 API：保留原始位深（GRAY16/RGB48/浮点）而不归一化到 8 位",
+          "status": "不支持",
+          "note": "当前解码固定输出 8 位（保持历史 Image 行为）；新接口应为加法式 ABI 1 或 ABI 2"
+        },
+        {
+          "id": "X06",
+          "priority": "P2",
+          "standard": "TIFF 6.0 §5 Palette（tag 320）、tag 262 = 5/6",
+          "feature": "调色板、CMYK、YCbCr 写出（含 ColorMap 生成、InkSet/YCbCr 约定）",
+          "status": "不支持",
+          "note": "当前只写 BlackIsZero 与 RGB"
+        },
+        {
+          "id": "X07",
+          "priority": "P2",
+          "standard": "TIFF 6.0 tags 258/339 SampleFormat",
+          "feature": "浮点、2/4/32/64 位及复杂样本写出（含 GRAY16/RGB48 之外的位深）",
+          "status": "不支持",
+          "note": "当前写 1（CCITT 阈值）、8、16 位无符号整数"
+        },
+        {
+          "id": "X08",
+          "priority": "P2",
+          "standard": "TIFF 6.0 §14 Predictor = 3",
+          "feature": "浮点预测器（Predictor 3）写出",
+          "status": "不支持",
+          "note": "读取已支持预测器 3；写出需按字节平面与样本字节序生成"
+        },
+        {
+          "id": "X09",
+          "priority": "P2",
+          "standard": "TIFF 6.0 §3 Bilevel + tags 322–325",
+          "feature": "瓦片 CCITT（G3/G4）与瓦片 1/2/4 位二值/低位深读写的完整支持",
+          "status": "不支持",
+          "note": "当前 CCITT 写仅条带；瓦片仅 8/16 位"
+        },
+        {
+          "id": "X10",
+          "priority": "P2",
+          "standard": "TIFF 6.0 §11 CCITT（tags 292/293）",
+          "feature": "T6Options ≠ 0 与 T4Options 其余位（如 EOL 填充位组合）的完整语义",
+          "status": "不支持",
+          "note": "当前 T6Options 必须为 0；T4Options 仅使用 bit 0 选择 1D/2D"
+        },
+        {
+          "id": "X11",
+          "priority": "P2",
+          "standard": "TIFF 6.0 tag 330 SubIFDs + EXIF/TIFF-FX 目录",
+          "feature": "SubIFD/EXIF 目录遍历：缩略图、降分辨率图像、EXIF 元数据 IFD",
+          "status": "不支持",
+          "note": "当前仅遍历主 IFD 链（多页）；不把 SubIFD 当图层"
+        },
+        {
+          "id": "X12",
+          "priority": "P2",
+          "standard": "TIFF 6.0 tag 34675（ICC Profile）",
+          "feature": "ICC/色彩管理：profile 应用、CMYK/YCbCr 精确转换、线性化",
+          "status": "不支持",
+          "note": "当前 CMYK/YCbCr 用固定公式且不应用 ICC；与参考差 CMYK ≤1"
+        },
+        {
+          "id": "X13",
+          "priority": "P2",
+          "standard": "TIFF 6.0 §13 JPEG 处理子集",
+          "feature": "JPEG 算术编码、12 位 JPEG、无损 JPEG 的 TIFF 条带读取",
+          "status": "不支持",
+          "note": "依赖 `quirewise-jpeg` 扩展；当前仅基线/渐进 Huffman 8 位"
+        },
+        {
+          "id": "X14",
+          "priority": "P2",
+          "standard": "TIFF 6.0 tag 262 = 6 + tag 530 YCbCrSubSampling",
+          "feature": "非 1×1 非压缩 YCbCr 子采样读取（2×1、2×2 等）",
+          "status": "不支持",
+          "note": "当前非压缩 YCbCr 仅 1×1；JPEG 条带内子采样由 JPEG 解码器处理"
+        },
+        {
+          "id": "X15",
+          "priority": "P2",
+          "standard": "TIFF 6.0 tags 277/338/339",
+          "feature": "多额外样本与扩展通道：SamplesPerPixel > 5、多个 alpha/extra sample、16 位 alpha 合成规则",
+          "status": "不支持",
+          "note": "当前最多 5 样本且仅 1 个 ExtraSamples（值 1/2）"
+        },
+        {
+          "id": "X16",
+          "priority": "P3",
+          "standard": "BigTIFF / TIFF 6.0 §2",
+          "feature": "大文件与极限资源验证：>4 GiB BigTIFF、>20,000,000 像素、百万页/百万块、32 位经典溢出边界",
+          "status": "未验",
+          "note": "当前输出与读取有限制保护；未做大文件压力测试"
+        },
+        {
+          "id": "X17",
+          "priority": "P3",
+          "standard": "构建/平台矩阵",
+          "feature": "平台实机验证与持续 CI：Linux GCC/Clang、macOS AppleClang、Windows MSVC、32 位/ARM",
+          "status": "未验",
+          "note": "工作流已配置；本地验证仅 Windows x64 MinGW gcc 15.2"
+        },
+        {
+          "id": "X18",
+          "priority": "P3",
+          "standard": "验证工具链",
+          "feature": "内存/模糊/性能验证：ASan/LSan/UBSan、持续 fuzz、吞吐与峰值内存基准",
+          "status": "未验",
+          "note": "已有截断/变异 smoke；未运行 sanitizer 或性能基准"
+        },
+        {
+          "id": "X19",
+          "priority": "P3",
+          "standard": "Conformance/语料",
+          "feature": "语料与独立样本扩展：12 位、PlanarConfiguration=2、非 1×1 YCbCr、SubIFD、BigTIFF 大文件、更多多页/坏目录样本",
+          "status": "未验",
+          "note": "当前 25 个夹具（19 语料 + 6 补充）与 25 参考；来源/许可/哈希见 `tests/data/PROVENANCE.md`"
+        },
+        {
+          "id": "X20",
+          "priority": "P3",
+          "standard": "API/ABI 增强",
+          "feature": "流式/增量读写、写回调与调用方分配器、内存预算/取消、结构化错误详情、可 seek 读写对象",
+          "status": "不支持",
+          "note": "当前 API 为整缓冲、malloc 所有权、`QwStatus` 枚举；破坏性变更需 ABI 2"
+        },
+        {
+          "id": "X21",
+          "priority": "P3",
+          "standard": "编码器质量/性能",
+          "feature": "压缩率与速度优化：LZW/Deflate/PackBits/CCITT 编码策略、质量/级别参数、瓦片尺寸启发式",
+          "status": "不支持",
+          "note": "当前编码器以正确性与确定性为先，未提供质量/级别调节"
+        }
+      ],
+      "extension_list_evidence": [
+        "docs/capabilities.md",
+        "README.md"
+      ],
+      "capability_doc": "docs/capabilities.md"
+    }
+  ]
+}

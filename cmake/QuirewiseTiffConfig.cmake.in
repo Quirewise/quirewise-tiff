@@ -1,0 +1,11 @@
+@PACKAGE_INIT@
+
+include(CMakeFindDependencyMacro)
+find_dependency(QuirewiseTypes CONFIG)
+find_dependency(QuirewiseCcitt CONFIG)
+find_dependency(QuirewiseDeflate CONFIG)
+find_dependency(QuirewiseJpeg CONFIG)
+
+include("${CMAKE_CURRENT_LIST_DIR}/QuirewiseTiffTargets.cmake")
+
+check_required_components(QuirewiseTiff)

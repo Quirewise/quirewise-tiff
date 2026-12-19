@@ -1,0 +1,256 @@
+# Quirewise TIFF
+
+A standalone **TIFF / BigTIFF reader and writer** in ISO C11 with a small C ABI.
+It migrates and extends the TIFF support that previously lived inside
+`quirewise-image`, and owns the format from container parsing to multi-page
+encoding.
+
+* First-party implementation: no libtiff, ImageMagick, MuPDF or third-party
+  code, tables or binaries.
+* Explicit dependencies: `quirewise-types`, `quirewise-ccitt`,
+  `quirewise-deflate` and `quirewise-jpeg` (see [DEPENDENCIES.md](DEPENDENCIES.md)).
+* Independent version (`0.9.0`) and ABI (`QUIREWISE_TIFF_ABI_VERSION = 1`).
+* Reads classic TIFF (magic 42) and BigTIFF (magic 43), little and big endian.
+* Writes single-page and multi-page TIFF/BigTIFF: 8/16-bit gray and RGB,
+  strips and tiles, both byte orders, Deflate/PackBits/LZW/CCITT G3/G4.
+
+The authoritative capability matrix and the full **后续扩展清单（扩展计划 /
+Extension backlog）** live in [docs/capabilities.md](docs/capabilities.md);
+the API guide is [docs/usage.md](docs/usage.md).
+
+## Scope and capability matrix
+
+Status vocabulary: **已实现并实测** (implemented and tested), **已实现未实测**
+(implemented, not verified on the target platform), **仅探测** (probe only),
+**不支持** (unsupported), **占位** (placeholder; never counted as supported).
+A machine-readable matrix with test names, sample hashes, commands and exit
+codes is produced with the release verification record. The tables below
+summarise the verified Windows x64 (MinGW gcc 15.2) results.
+
+### Format-level matrix
+
+| Capability | Status | Coverage / limits | Evidence |
+|---|---|---|---|
+| Probe | 已实现并实测 | `II*\0`, `MM\0*`, BigTIFF `II+\0`/`MM\0+` with valid first IFD; non-TIFF, short and out-of-range headers return false | `quirewise_tiff_test` (25 fixtures + malformed), `quirewise_tiff_tool` |
+| Parse | 已实现并实测 | IFD chains (classic 32-bit, BigTIFF 64-bit), tags, strips/tiles tables, predictor, orientation, palette, JPEGTables, ExtraSamples, T4/T6 options; cycle detection; per-page metadata without pixel decode | `quirewise_tiff_test` fixtures + crafted, `quirewise_tiff_fuzz_smoke` |
+| Decode | 已实现并实测 | Normalises to 8-bit GRAY8/RGB24; 1/2/4/8/16/32-bit unsigned and 16/32/64-bit IEEE float; NONE, PackBits, LZW, Deflate, CCITT G3 1D/2D, G4, JPEG; grayscale, RGB, palette, CMYK, YCbCr; predictors 1/2/3; fill order 1/2; orientation 1–8; alpha composited over white | `quirewise_tiff_test` (19 corpus + extras vs references and ImageMagick) |
+| Encode | 已实现并实测 | GRAY8, RGB24, GRAY16, RGB48; classic TIFF and BigTIFF; little/big endian; strips and tiles; auto/NONE/Deflate/PackBits/LZW/CCITT G3 1D/2D/G4; predictor 1/2; orientation tag; multi-page | `quirewise_tiff_encode_test`; offline ImageMagick/libtiff cross-checks |
+| Animation | 不支持 (N/A) | TIFF carries no frame timing; multi-page still images only | — |
+| Multi-page | 已实现并实测 | Read and write IFD chains in order; page index = 0-based IFD order; cycle and out-of-range handling; no layers/SubIFDs | `quirewise_tiff_test` (`tiff_multipage_24x16.tif`), `quirewise_tiff_encode_test` (`mp-*`), consumer round trip |
+| Placeholder | 无 | No stubbed entry points; unsupported requests return `QW_STATUS_ERR_UNSUPPORTED` | `quirewise_tiff_encode_test` error cases |
+
+### Partial standard support
+
+| Area | Read | Write |
+|---|---|---|
+| Byte order | II and MM; both classic and BigTIFF | II and MM; classic and BigTIFF |
+| Bit depth | 1, 2, 4, 8, 16, 32 unsigned int; 16, 32, 64 IEEE float; output always normalised to 8-bit | 1 (CCITT bilevel), 8, 16 unsigned int; 2/4/32/64, float and complex not written |
+| Compression | NONE, PackBits, LZW (TIFF early-change), Deflate (tag 8 zlib; tag 32946 zlib or raw), CCITT G3 1D/2D and G4, JPEG (tags 6/7, with/without JPEGTables, including CMYK+JPEG) | auto (Deflate when smaller, else NONE), NONE, Deflate (tag 8 zlib), PackBits, LZW, CCITT G3 1D/2D, G4; JPEG write unsupported |
+| Layout | Strips and tiles (8/16-bit tiles) | Strips (rows-per-strip) and tiles (8/16-bit) |
+| Photometric | WhiteIsZero, BlackIsZero, RGB, Palette, Separated (CMYK), YCbCr (1x1 uncompressed; JPEG via decoder) | BlackIsZero (gray/bilevel), RGB |
+| Predictor | 1, 2 (8/16-bit horizontal), 3 (floating-point, 16/32/64) | 1, 2 (LZW/Deflate); predictor 3 write unsupported |
+| Planar config | 1 (chunky) only | 1 only |
+| Orientation | 1–8, normalised to upright on decode | 1–8 tag written; pixels stored as supplied |
+| Alpha | ExtraSamples 1/2 composited over white; 1/2 output channels | No alpha write |
+| Multi-page | IFD chain; 1,000,000-directory cap; cycles rejected | IFD chain in input order; per-page dimensions and pixel format |
+| Limits | width/height ≤ 32768; ≤ 20,000,000 pixels per page | same limits; ≤ 1,000,000 blocks; classic output must fit 32-bit offsets |
+
+Known decode limits: 12-bit/other depths, PlanarConfiguration 2, YCbCr
+subsampling other than 1x1 for uncompressed data, T6 options != 0, JPEG
+arithmetic/12-bit/lossless streams (inherited from `quirewise-jpeg`), SubIFDs,
+and ICC/colour-management application are not supported; such input returns a
+documented error instead of a partial image. CMYK uses the historical Image
+formula (no ICC profile) and matches the reference within ±1 per sample.
+
+## API
+
+```c
+#include "quirewise/tiff/tiff.h"
+
+QwTiffPageInfo info;
+QwTiffImage image;
+size_t pages = 0;
+
+if (!qwtiff_probe(data, size)) { /* not a TIFF */ }
+qwtiff_page_count(data, size, &pages);
+qwtiff_page_info(data, size, 0, &info);      /* metadata without pixels */
+if (qwtiff_decode_page(data, size, 0, &image) == QW_STATUS_OK) {
+    /* image.pixels: tightly packed GRAY8 or RGB24, upright */
+    qwtiff_image_free(&image);
+}
+
+/* Single-page encode (NULL options = historical writer defaults). */
+uint8_t *out = NULL;
+size_t out_size = 0;
+qwtiff_encode_image(&image, NULL, &out, &out_size);
+qwtiff_buffer_free(out);
+
+/* Multi-page encode; directories follow pages[0..page_count-1]. */
+qwtiff_encode_pages(pages, page_count, &options, &out, &out_size);
+```
+
+The public header documents the full contract. Summary:
+
+* **Statuses** (`QwStatus`): `OK`; `INVALID_ARGUMENT` (NULL, empty, bad page
+  index, inconsistent encode input/options); `FORMAT` (not TIFF, malformed or
+  cyclic directory, offset/table out of range); `UNSUPPORTED` (valid TIFF in an
+  unsupported subset, or unsupported write option); `DECODE` (corrupt/truncated
+  compressed strip after a valid directory); `RESOURCE_LIMIT`; `OUT_OF_MEMORY`.
+* **Ownership**: decoded pixels belong to `QwTiffImage` and are released with
+  `qwtiff_image_free()`; encoded streams are released with
+  `qwtiff_buffer_free()`. Both accept NULL. Do not mix them.
+* **Failure**: output arguments are reset before any validation, so a failed
+  call leaves `image.pixels == NULL`, `image.size == 0`, `out_data == NULL`,
+  `out_size == 0` and `*out_count == 0`.
+* **Threading**: no global mutable state; separate streams/images can be
+  processed concurrently. A single image/stream handle must not be shared
+  without external synchronisation.
+
+The ABI is versioned with `QUIREWISE_TIFF_ABI_VERSION` and
+`qwtiff_abi_version()`. Adding entry points is additive; changes to existing
+declarations or structure layouts bump the ABI version.
+
+## Build
+
+The four dependencies can be supplied as installed packages (`find_package`) or
+as source trees:
+
+```sh
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+  -DQUIREWISE_TYPES_SOURCE_DIR=../quirewise-types \
+  -DQUIREWISE_CCITT_SOURCE_DIR=../quirewise-ccitt \
+  -DQUIREWISE_DEFLATE_SOURCE_DIR=../quirewise-deflate \
+  -DQUIREWISE_JPEG_SOURCE_DIR=../quirewise-jpeg
+cmake --build build
+ctest --test-dir build --output-on-failure
+cmake --install build --prefix ../install
+```
+
+Options:
+
+| Option | Default | Meaning |
+|---|---|---|
+| `QUIREWISE_TIFF_BUILD_SHARED` | `OFF` | build `quirewise_tiff` as a shared library (DLL/SO); exports only the public `qwtiff_*` symbols |
+| `QUIREWISE_TIFF_BUILD_TOOL` | `ON` | build and install `tifftool` |
+| `BUILD_TESTING` | `ON` | build the C tests and the tool test |
+
+Consuming an installed package needs only the public header and CMake config:
+
+```cmake
+find_package(QuirewiseTiff 0.9 CONFIG REQUIRED)
+target_link_libraries(app PRIVATE Quirewise::Tiff)
+```
+
+The installed `QuirewiseTiffConfig.cmake` resolves `QuirewiseTypes`,
+`QuirewiseCcitt`, `QuirewiseDeflate` and `QuirewiseJpeg`; install those four
+packages into the same prefix (or put them on `CMAKE_PREFIX_PATH`). A complete
+minimal consumer is in [`examples/`](examples/). Shared linking needs
+`libquirewise_tiff.dll` (or `libquirewise_tiff.so`/`.dylib`) on the runtime
+search path; the DLL links the codec dependencies statically and imports only
+the platform C runtime.
+
+## Tests
+
+| Suite | What it proves |
+|---|---|
+| `quirewise_tiff_test` | 19 conformance-corpus TIFFs + 6 extra fixtures (predictor-3 extras, JPEGTables, PackBits, 4-bit palette, 4-bit gray) decode to their references; metadata/chain checks; crafted 2-bit, 4-bit palette, 8-bit alpha, fill-order-2, big-endian 16-bit and raw-Deflate reads; invalid args, garbage, truncation, out-of-range offsets, corrupt streams, unsupported subsets, resource limits, cycles and page-index errors |
+| `quirewise_tiff_encode_test` | Round trips across byte orders, 8/16-bit, all write compressions, strips/tiles, predictor, orientation, BigTIFF, auto fallback, multi-page order/metadata, historical writer defaults, 1x1/odd sizes and option/input error paths |
+| `quirewise_tiff_fuzz_smoke` | 21 fixtures truncated and mutated deterministically (truncation/proportion cuts, 80 mutations, garbage headers); no crash and clean failure state |
+| `quirewise_tiff_tool` | `tifftool` probe/info/decode/encode end-to-end and exit codes |
+
+Offline cross-checks (not required by the build) use ImageMagick 7.1.2 and
+libtiff 4.7.1 `tiffinfo`: every decoded fixture matches within the documented
+tolerance, and every generated file is readable by both tools.
+
+## 后续扩展清单（扩展计划 / Extension backlog）
+
+以下未支持的标准特性全部保留为后续扩展项；**均不属于 0.9.0 能力，不计为
+已支持，也不存在占位成功路径**。完整表（含 TIFF 6.0/BigTIFF 章节、标签、
+优先级与依赖说明）见 [docs/capabilities.md](docs/capabilities.md) 的
+“后续扩展清单（扩展计划 / Extension backlog）”章节（X01–X21）。
+
+* **P1（常见集成/读取缺口）**：JPEG 写（X01）；Alpha 写出（X02）；
+  PlanarConfiguration=2 读取（X03）；12 位及更多整数位深/混合位深读取（X04）；
+  16 位/浮点输出解码 API（X05）。
+* **P2（标准覆盖与保真）**：调色板/CMYK/YCbCr 写出（X06）；浮点/2/4/32/64 位
+  写出（X07）；预测器 3 写出（X08）；瓦片 CCITT 与瓦片 1/2/4 位读写（X09）；
+  T6Options≠0 / T4Options 其余位（X10）；SubIFD/EXIF 目录（X11）；
+  ICC/色彩管理（X12）；JPEG 算术/12 位/无损流（X13）；非 1×1 非压缩 YCbCr
+  读取（X14）；多额外样本/扩展通道（X15）。
+* **P3（平台、验证与 API）**：大文件/极限资源验证（X16）；Linux/macOS/MSVC
+  实机与 CI（X17）；sanitizer/fuzz/性能（X18）；语料扩展（X19）；流式/增量
+  I/O 与 API/ABI 增强（X20）；编码器质量/性能优化（X21）。
+
+**不列入扩展清单**：动画为 **不支持（N/A）**（TIFF 无帧时长/循环语义；
+不提供占位动画 API）；多页已实现并实测（IFD 链顺序），不是扩展项；
+图层/帧索引为 N/A；无占位实现。所有扩展项当前均为**不支持或未验**，
+不构成发布日期承诺；只有实现、测试并取得证据后才会从清单移除。
+
+## Command line tool
+
+```sh
+tifftool version
+tifftool probe file.tif
+tifftool info file.tif
+tifftool decode file.tif 0 out.raw
+tifftool encode out.tif --compression lzw --predictor 2 --page in.raw 24 16 rgb24
+tifftool encode multi.tif --compression g4 --page a.raw 64 48 gray8 --page b.raw 64 48 gray8
+```
+
+Exit codes: `0` ok, `2` usage, `3` invalid argument, `4` format, `5`
+unsupported, `6` decode, `7` resource limit, `8` I/O or memory, `9` internal.
+
+## Release bundles and checksums
+
+A release delivers all six categories: a **source archive**, the **static**
+and **shared** library bundles (which contain the **public headers** and the
+**CMake package**), and **SHA256SUMS** next to the archives plus a per-file
+`SHA256SUMS` inside every archive. `tools/make_release.py build-all` is the
+canonical reproducible path: it builds the source archive from the committed
+repository (`git archive HEAD`) plus the pinned dependency source trees,
+extracts it unmodified, then builds, tests and installs the static and shared
+packages from that extracted source before packaging them. Text members of
+every archive are normalized to UTF-8 without BOM and LF, archive members use
+fixed timestamps, and `tifftool.exe`/`libquirewise_tiff.dll` are linked
+without PE build timestamps whenever the active linker accepts the flag
+(CMake `CheckLinkerFlag`: applied for GCC MinGW and MSVC, skipped for Zig CC
+and other linkers that reject it), so the same commit and toolchain reproduce
+the source, static and shared archives byte-for-byte. The lower-level `source`
+and `build` subcommands remain available for inspecting or repackaging
+individual classes. The source archive contains no VCS metadata, internal
+directories, caches or build outputs. See
+[docs/source-build.md](docs/source-build.md) for the source archive layout,
+rebuild and consume instructions.
+
+```sh
+# canonical reproducible release: source archive, then static/shared bundles
+# built from the extracted source archive
+python tools/make_release.py build-all --repo . --deps-root <deps-dir> \
+  --version 0.9.0 --platform win-x64 --work release-work --out dist
+python tools/make_release.py verify --dist dist
+python tools/make_release.py verify-bundle --archive dist/quirewise-tiff-0.9.0-win-x64-static.zip
+python tools/make_release.py verify-bundle --archive dist/quirewise-tiff-0.9.0-src.tar.gz
+```
+
+`sha256sum -c SHA256SUMS` (or `Get-FileHash`) can independently verify the
+archives. Any tampered archive, unexpected file or modified archive member is
+rejected by `verify` / `verify-bundle`; the release verification record
+includes tamper negatives for the static, shared and source archives.
+
+## Provenance
+
+The container reader, pixel decoder, predictors and colour mapping were
+migrated from `quirewise-image` commit
+`2a3c34121142dd0a7f355fdda22af525e07bc408` under the same MIT license. The
+old-file/function mapping and the deliberate decoder corrections are documented
+in [docs/migration-from-image.md](docs/migration-from-image.md). The 19 corpus
+fixtures were received through the conformance corpus mapping (conformance
+`2b75153a...`, CC0-1.0 synthetic); the remaining fixtures and references are
+ImageMagick 7.1.2
+synthetic writes. See [tests/data/PROVENANCE.md](tests/data/PROVENANCE.md).
+
+## Licence
+
+MIT. See [LICENSE](LICENSE) and [SECURITY.md](SECURITY.md).
+
+Part of the Quirewise codec family.

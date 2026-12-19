@@ -1,0 +1,393 @@
+{
+  "schema_version": "1.0",
+  "received_from": "archived conformance corpus mapping",
+  "target_repo": "quirewise-tiff",
+  "entries": [
+    {
+      "entry_id": "tiff-tiled-01",
+      "file": "tests/data/ci/image/tiff_tiled_16x12.tif",
+      "sha256": "4b82fdccc5252ae4d38e4291880fd96007e2453c588167c6dd30dffa7d4de976",
+      "size": 436,
+      "license": "CC0-1.0",
+      "source": "archived-corpus:corpus/ci/image/tiff_tiled_16x12.tif",
+      "origin": "synthetic (ImageMagick 7.1.2 write of a synthetic gradient)",
+      "runner_roles": "read;metadata;convert:png,docx;conversion-matrix-representative",
+      "note": ""
+    },
+    {
+      "entry_id": "tiff-g4-01",
+      "file": "tests/data/ci/image/tiff_g4_64x48.tif",
+      "sha256": "1a02161b8fe4d26d5e2201709f88507470537f933792b9e11052096af1e2412f",
+      "size": 224,
+      "license": "CC0-1.0",
+      "source": "archived-corpus:corpus/ci/image/tiff_g4_64x48.tif",
+      "origin": "synthetic (ImageMagick 7.1.2 write of a synthetic gradient)",
+      "runner_roles": "read;metadata;convert:png,docx",
+      "note": ""
+    },
+    {
+      "entry_id": "tiff-g3-01",
+      "file": "tests/data/ci/image/tiff_g3_64x48.tif",
+      "sha256": "d9486902e0058a2105de1af4e6174532fd51a24626809896b44a54ad568901d3",
+      "size": 468,
+      "license": "CC0-1.0",
+      "source": "archived-corpus:corpus/ci/image/tiff_g3_64x48.tif",
+      "origin": "synthetic (ImageMagick 7.1.2 write of a synthetic gradient)",
+      "runner_roles": "read;metadata;convert:png,docx",
+      "note": ""
+    },
+    {
+      "entry_id": "tiff-g32d-01",
+      "file": "tests/data/ci/image/tiff_g32d_64x48.tif",
+      "sha256": "2a5cae7bdb77a135d82b35290603eaee977cd9151ab32aef2f85faaa757d5b5b",
+      "size": 615,
+      "license": "CC0-1.0",
+      "source": "archived-corpus:corpus/ci/image/tiff_g32d_64x48.tif",
+      "origin": "synthetic (ImageMagick 7.1.2 write of a synthetic gradient)",
+      "runner_roles": "read;metadata;convert:png",
+      "note": ""
+    },
+    {
+      "entry_id": "tiff-float32-01",
+      "file": "tests/data/ci/image/tiff_float32_16x12.tif",
+      "sha256": "8bac946f762276dcfafc0d5754d5fe2064f382a7ad9046b79648cb1febce7437",
+      "size": 2634,
+      "license": "CC0-1.0",
+      "source": "archived-corpus:corpus/ci/image/tiff_float32_16x12.tif",
+      "origin": "synthetic (ImageMagick 7.1.2 write of a synthetic gradient)",
+      "runner_roles": "read;metadata;convert:png",
+      "note": ""
+    },
+    {
+      "entry_id": "tiff-float32-gray-01",
+      "file": "tests/data/ci/image/tiff_gray_float_16x12.tif",
+      "sha256": "60aadcb9a89be12ff3b09bf73dd53516133d78c1b6e537eae8cfbdb6cb23fd1d",
+      "size": 974,
+      "license": "CC0-1.0",
+      "source": "archived-corpus:corpus/ci/image/tiff_gray_float_16x12.tif",
+      "origin": "synthetic (ImageMagick 7.1.2 write of a synthetic gradient)",
+      "runner_roles": "read;metadata;convert:png",
+      "note": ""
+    },
+    {
+      "entry_id": "tiff-cmyk-01",
+      "file": "tests/data/ci/image/tiff_cmyk8_16x12.tif",
+      "sha256": "81868f11ec753aaf414c95b10ddf0cb59f7a9f35f8fa0e57c16cbfa3a900ba55",
+      "size": 1046,
+      "license": "CC0-1.0",
+      "source": "archived-corpus:corpus/ci/image/tiff_cmyk8_16x12.tif",
+      "origin": "synthetic (ImageMagick 7.1.2 write of a synthetic gradient)",
+      "runner_roles": "read;metadata;convert:png",
+      "note": ""
+    },
+    {
+      "entry_id": "tiff-cmyk16-01",
+      "file": "tests/data/ci/image/tiff_cmyk16_16x12.tif",
+      "sha256": "7f185b8ba370a189807714677d0fd41fd2c1627d7873c6d8df8b6bfd6bd09ec9",
+      "size": 416,
+      "license": "CC0-1.0",
+      "source": "archived-corpus:corpus/ci/image/tiff_cmyk16_16x12.tif",
+      "origin": "synthetic (ImageMagick 7.1.2 write of a synthetic gradient)",
+      "runner_roles": "read;metadata;convert:png",
+      "note": ""
+    },
+    {
+      "entry_id": "tiff-cmyk-jpeg-01",
+      "file": "tests/data/ci/image/tiff_cmyk_jpeg_16x12.tif",
+      "sha256": "dba49fb401d672c84f3fbcb77cf950c0cd12b4f7d3adfb37d66c107ab82113cc",
+      "size": 730,
+      "license": "CC0-1.0",
+      "source": "archived-corpus:corpus/ci/image/tiff_cmyk_jpeg_16x12.tif",
+      "origin": "synthetic (ImageMagick 7.1.2 write of a synthetic gradient)",
+      "runner_roles": "read;metadata;convert:png",
+      "note": ""
+    },
+    {
+      "entry_id": "tiff-pred3-32f-01",
+      "file": "tests/data/ci/image/tiff_pred3_lzw_32f.tif",
+      "sha256": "3f5102df3ef733176c1b276ceaf115b61252f5af8d118122c90d0066454d732d",
+      "size": 556,
+      "license": "CC0-1.0",
+      "source": "archived-corpus:corpus/ci/image/tiff_pred3_lzw_32f.tif",
+      "origin": "synthetic (ImageMagick 7.1.2 write of a synthetic gradient)",
+      "runner_roles": "read;metadata;convert:png;conversion-matrix-representative",
+      "note": ""
+    },
+    {
+      "entry_id": "tiff-pred3-64f-01",
+      "file": "tests/data/ci/image/tiff_pred3_lzw_64f.tif",
+      "sha256": "e22fec3466a6b09906f84bf86b49023d8e14e140542ace26dbad5dac1d666144",
+      "size": 712,
+      "license": "CC0-1.0",
+      "source": "archived-corpus:corpus/ci/image/tiff_pred3_lzw_64f.tif",
+      "origin": "synthetic (ImageMagick 7.1.2 write of a synthetic gradient)",
+      "runner_roles": "read;metadata;convert:png",
+      "note": ""
+    },
+    {
+      "entry_id": "tiff-pred3-be-01",
+      "file": "tests/data/ci/image/tiff_pred3_be_32f.tif",
+      "sha256": "1e2f676768e7ebffcdf25cbd8b03538f66a13bf972640f3d9e91028c58e9cd33",
+      "size": 612,
+      "license": "CC0-1.0",
+      "source": "archived-corpus:corpus/ci/image/tiff_pred3_be_32f.tif",
+      "origin": "synthetic (ImageMagick 7.1.2 write of a synthetic gradient)",
+      "runner_roles": "read;metadata;convert:png",
+      "note": ""
+    },
+    {
+      "entry_id": "tiff-pred3-half-01",
+      "file": "tests/data/ci/image/tiff_pred3_lzw_16f.tif",
+      "sha256": "18cf5cb3bdc4e02a3fca88114dd32d5317375fc18f40fab10ef0f160f7e65282",
+      "size": 520,
+      "license": "CC0-1.0",
+      "source": "archived-corpus:corpus/ci/image/tiff_pred3_lzw_16f.tif",
+      "origin": "synthetic (ImageMagick 7.1.2 write of a synthetic gradient)",
+      "runner_roles": "read;metadata;convert:png",
+      "note": ""
+    },
+    {
+      "entry_id": "tiff-bigtiff-01",
+      "file": "tests/data/ci/image/bigtiff_rgb_24x16.tif",
+      "sha256": "ea177a8e9e1419783001491db554fd9effa5fc0e565e8495e2a5aa118049691e",
+      "size": 1552,
+      "license": "CC0-1.0",
+      "source": "archived-corpus:corpus/ci/image/bigtiff_rgb_24x16.tif",
+      "origin": "synthetic (ImageMagick 7.1.2 write of a synthetic gradient)",
+      "runner_roles": "read;metadata;convert:png",
+      "note": ""
+    },
+    {
+      "entry_id": "tiff-ycbcr-01",
+      "file": "tests/data/ci/image/tiff_ycbcr_24x16.tif",
+      "sha256": "e8c813cd3531a2d78dd4da1764966bf2cdfb0f836355159664673172198f2917",
+      "size": 1428,
+      "license": "CC0-1.0",
+      "source": "archived-corpus:corpus/ci/image/tiff_ycbcr_24x16.tif",
+      "origin": "synthetic (ImageMagick 7.1.2 write of a synthetic gradient)",
+      "runner_roles": "read;metadata;convert:png",
+      "note": ""
+    },
+    {
+      "entry_id": "tiff-u32-01",
+      "file": "tests/data/ci/image/tiff_u32_24x16.tif",
+      "sha256": "1492c09d5fa90f41bcd51792859dd8e7667a994852b5f25e289e52023e0a295a",
+      "size": 4872,
+      "license": "CC0-1.0",
+      "source": "archived-corpus:corpus/ci/image/tiff_u32_24x16.tif",
+      "origin": "synthetic (ImageMagick 7.1.2 write of a synthetic gradient)",
+      "runner_roles": "read;metadata;convert:png",
+      "note": ""
+    },
+    {
+      "entry_id": "tiff-orient3-01",
+      "file": "tests/data/ci/image/tiff_orient3_24x16.tif",
+      "sha256": "2a3685418321f3a632ef5329109a003ae2ae9da0f07fead16adf3185ae0ec99d",
+      "size": 2568,
+      "license": "CC0-1.0",
+      "source": "archived-corpus:corpus/ci/image/tiff_orient3_24x16.tif",
+      "origin": "synthetic (ImageMagick 7.1.2 write of a synthetic gradient)",
+      "runner_roles": "read;metadata;convert:png",
+      "note": ""
+    },
+    {
+      "entry_id": "tiff-orient6-01",
+      "file": "tests/data/ci/image/tiff_orient6_24x16.tif",
+      "sha256": "f260baad3e9c31d2058ad1fb8070c52de10af28da70c90ae516feb01b902a648",
+      "size": 2568,
+      "license": "CC0-1.0",
+      "source": "archived-corpus:corpus/ci/image/tiff_orient6_24x16.tif",
+      "origin": "synthetic (ImageMagick 7.1.2 write of a synthetic gradient)",
+      "runner_roles": "read;metadata;convert:png",
+      "note": ""
+    },
+    {
+      "entry_id": "tiff-multipage-01",
+      "file": "tests/data/ci/image/tiff_multipage_24x16.tif",
+      "sha256": "ec7ceb7de8107307d967f1b0419d8c620708a711ff81c5cfbfadf1fcca478453",
+      "size": 5152,
+      "license": "CC0-1.0",
+      "source": "archived-corpus:corpus/ci/image/tiff_multipage_24x16.tif",
+      "origin": "synthetic (ImageMagick 7.1.2 write of a synthetic gradient)",
+      "runner_roles": "read;metadata;convert:png",
+      "note": ""
+    }
+  ],
+  "extras": [
+    {
+      "file": "tests/data/extra/gray4_16x12.tif",
+      "sha256": "6b8d0d560e05852ea41d8a3ed889062295c130b734a97d01e303423d84d87aaa",
+      "size": 266,
+      "license": "CC0-1.0 / synthetic, no third-party imagery",
+      "origin": "synthetic 16x12 4-bit grayscale TIFF written by ImageMagick 7.1.2 (-type Grayscale -depth 4)"
+    },
+    {
+      "file": "tests/data/extra/jpeg_compressed_8x8.tif",
+      "sha256": "a1fa0abdd76d21481ea08240f3152747c56589ed747adcb24a237b9763f150f8",
+      "size": 485,
+      "license": "CC0-1.0 / synthetic, no third-party imagery",
+      "origin": "synthetic 8x8 TIFF/JPEG fixture from Image tests/data/tiff (no third-party imagery)"
+    },
+    {
+      "file": "tests/data/extra/packbits_rgb_24x16.tif",
+      "sha256": "35b1afb98563fbbf90da5e9178a18241f406966b7c5af7a50561804b6fe24c3e",
+      "size": 1432,
+      "license": "CC0-1.0 / synthetic, no third-party imagery",
+      "origin": "synthetic 24x16 gradient written by ImageMagick 7.1.2 with PackBits (RLE) compression"
+    },
+    {
+      "file": "tests/data/extra/palette4_16x12.tif",
+      "sha256": "4d3f2986bcdd612b70f63c25c99ebf8d78d62e2549e8d7e8f4059f3f08d7c7b7",
+      "size": 374,
+      "license": "CC0-1.0 / synthetic, no third-party imagery",
+      "origin": "synthetic 16x12 4-bit palette TIFF written by ImageMagick 7.1.2 (-colors 8 -type Palette -depth 4)"
+    },
+    {
+      "file": "tests/data/extra/tiff_pred3_gray_32f.tif",
+      "sha256": "c26eedd6ce4e18ce00030c35ce8e61b1741d2e2bf0c7a0719b84aa9ca1b5d578",
+      "size": 358,
+      "license": "CC0-1.0 / synthetic, no third-party imagery",
+      "origin": "synthetic gradient written by ImageMagick 7.1.2 (floating-point predictor grayscale extra; from Image tests/data/formats)"
+    },
+    {
+      "file": "tests/data/extra/tiff_pred3_zip_32f.tif",
+      "sha256": "e468b3b7e8eee6063b192135f19f58a5843b3401a93b119293296f3ac85daf19",
+      "size": 546,
+      "license": "CC0-1.0 / synthetic, no third-party imagery",
+      "origin": "synthetic gradient written by ImageMagick 7.1.2 (floating-point predictor + Deflate extra; from Image tests/data/formats)"
+    }
+  ],
+  "references": [
+    {
+      "file": "tests/data/refs/bigtiff_rgb_24x16.tif.rgb24",
+      "sha256": "15660fc950b8dda120b49304648ea24c583569ac9dc842910097973d8fa6252c",
+      "size": 1152
+    },
+    {
+      "file": "tests/data/refs/gray4_16x12.tif.rgb24",
+      "sha256": "ed7c7ed8943068aac374d33157743801c6eb379a193a3fd716cff2b9f81aaf8c",
+      "size": 576
+    },
+    {
+      "file": "tests/data/refs/packbits_rgb_24x16.tif.rgb24",
+      "sha256": "15660fc950b8dda120b49304648ea24c583569ac9dc842910097973d8fa6252c",
+      "size": 1152
+    },
+    {
+      "file": "tests/data/refs/palette4_16x12.tif.rgb24",
+      "sha256": "3b7ed6fde12e710036134abc496224e3c95f9e61818042c9ecec791d2bf438a1",
+      "size": 576
+    },
+    {
+      "file": "tests/data/refs/tiff_cmyk16_16x12.tif.rgb24",
+      "sha256": "38cfeb41a8a76de16ed2c2cb968b319e06891f94991743d1c1eb81159485abbb",
+      "size": 576
+    },
+    {
+      "file": "tests/data/refs/tiff_cmyk8_16x12.tif.rgb24",
+      "sha256": "38cfeb41a8a76de16ed2c2cb968b319e06891f94991743d1c1eb81159485abbb",
+      "size": 576
+    },
+    {
+      "file": "tests/data/refs/tiff_cmyk_jpeg_16x12.tif.rgb24",
+      "sha256": "3ce2045d46074d5c6caae1e8172cc71feaa51949b3ca6ab6794ab87851e2094b",
+      "size": 576
+    },
+    {
+      "file": "tests/data/refs/tiff_float32_16x12.tif.rgb24",
+      "sha256": "71b66b9efa58ce1b64e23a99471d3f93bbc5c7d5b9119f2b352a16b37eb88a85",
+      "size": 576
+    },
+    {
+      "file": "tests/data/refs/tiff_g32d_64x48.tif.rgb24",
+      "sha256": "516732a718b660ff6905948ce9e38d88091e2821c56d9b4c3e0764b9f45c4468",
+      "size": 9216
+    },
+    {
+      "file": "tests/data/refs/tiff_g3_64x48.tif.rgb24",
+      "sha256": "345e0871da7edf3a1e5bdb42ffc6b2f8462c69cce4f247f9b25402869491b9aa",
+      "size": 9216
+    },
+    {
+      "file": "tests/data/refs/tiff_g4_64x48.tif.rgb24",
+      "sha256": "345e0871da7edf3a1e5bdb42ffc6b2f8462c69cce4f247f9b25402869491b9aa",
+      "size": 9216
+    },
+    {
+      "file": "tests/data/refs/tiff_gray_float_16x12.tif.rgb24",
+      "sha256": "62075fee352ed869cff085e690f15264afc3dcbb2dbe4d695b75ec6d0ec46188",
+      "size": 576
+    },
+    {
+      "file": "tests/data/refs/tiff_multipage_24x16.tif.p0.rgb24",
+      "sha256": "15660fc950b8dda120b49304648ea24c583569ac9dc842910097973d8fa6252c",
+      "size": 1152
+    },
+    {
+      "file": "tests/data/refs/tiff_multipage_24x16.tif.p1.rgb24",
+      "sha256": "6f84c9cdd405904d7d71be94273be26fac20750584c4dcdaef3b63f9da8f9cb4",
+      "size": 1152
+    },
+    {
+      "file": "tests/data/refs/tiff_orient3_24x16.tif.rgb24",
+      "sha256": "4fb18a2efd0da8a413ab85c2fab9249b3a82911e3b4632a3c0019506665a9b64",
+      "size": 1152
+    },
+    {
+      "file": "tests/data/refs/tiff_orient6_24x16.tif.rgb24",
+      "sha256": "201c5df18cd65eac819eb0d5fe69571373c1d35e80c6efb69d25597ae88a6cbb",
+      "size": 1152
+    },
+    {
+      "file": "tests/data/refs/tiff_pred3_be_32f.tif.rgb24",
+      "sha256": "15660fc950b8dda120b49304648ea24c583569ac9dc842910097973d8fa6252c",
+      "size": 1152
+    },
+    {
+      "file": "tests/data/refs/tiff_pred3_gray_32f.tif.rgb24",
+      "sha256": "d8e9a137691316806b70c6023d3f76beea1b7be01da32804e1a37580c347395d",
+      "size": 1152
+    },
+    {
+      "file": "tests/data/refs/tiff_pred3_lzw_16f.tif.rgb24",
+      "sha256": "15660fc950b8dda120b49304648ea24c583569ac9dc842910097973d8fa6252c",
+      "size": 1152
+    },
+    {
+      "file": "tests/data/refs/tiff_pred3_lzw_32f.tif.rgb24",
+      "sha256": "71b66b9efa58ce1b64e23a99471d3f93bbc5c7d5b9119f2b352a16b37eb88a85",
+      "size": 576
+    },
+    {
+      "file": "tests/data/refs/tiff_pred3_lzw_64f.tif.rgb24",
+      "sha256": "15660fc950b8dda120b49304648ea24c583569ac9dc842910097973d8fa6252c",
+      "size": 1152
+    },
+    {
+      "file": "tests/data/refs/tiff_pred3_zip_32f.tif.rgb24",
+      "sha256": "15660fc950b8dda120b49304648ea24c583569ac9dc842910097973d8fa6252c",
+      "size": 1152
+    },
+    {
+      "file": "tests/data/refs/tiff_tiled_16x12.tif.rgb24",
+      "sha256": "71b66b9efa58ce1b64e23a99471d3f93bbc5c7d5b9119f2b352a16b37eb88a85",
+      "size": 576
+    },
+    {
+      "file": "tests/data/refs/tiff_u32_24x16.tif.rgb24",
+      "sha256": "15660fc950b8dda120b49304648ea24c583569ac9dc842910097973d8fa6252c",
+      "size": 1152
+    },
+    {
+      "file": "tests/data/refs/tiff_ycbcr_24x16.tif.rgb24",
+      "sha256": "799809ca72b03e8bde5edddb85c52da56da8d1e0b8e6249717dfd7f4bd2b3abd",
+      "size": 1152
+    }
+  ],
+  "reference_method": {
+    "single_page": "magick <fixture> -depth 8 RGB:<ref>; orient3/6 with -auto-orient",
+    "multipage": "magick <fixture>[0|1] -depth 8 RGB:tiff_multipage_24x16.tif.p0|p1.rgb24",
+    "g32d": "source bitmap itself; ImageMagick decodes the fixture to the same pixels",
+    "jpeg_compressed_8x8": "no .rgb24 reference: expected uniform RGB (128,64,32) tolerance 8 in tiff_test.c"
+  }
+}
