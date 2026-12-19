@@ -15,3 +15,10 @@ cmake_install.cmake
 Testing/
 _work_*/
 __pycache__/
+/workspace/
+/build-static/
+/build-shared/
+/install-static/
+/install-shared/
+/consumer-static/
+/consumer-shared/

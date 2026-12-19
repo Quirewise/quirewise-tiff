@@ -105,7 +105,7 @@ jobs:
             --archive "$PWD/dist/quirewise-tiff-0.9.0-linux-x64-shared.zip"
           python tools/make_release.py verify-bundle \
             --archive "$PWD/dist/quirewise-tiff-0.9.0-src.tar.gz"
-          sha256sum -c "$PWD/dist/SHA256SUMS"
+          (cd dist && sha256sum -c SHA256SUMS)
 
   macos:
     runs-on: macos-15-intel

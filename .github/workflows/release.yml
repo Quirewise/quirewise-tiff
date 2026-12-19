@@ -21,18 +21,14 @@ jobs:
         include:
           - os: ubuntu-latest
             platform: linux-x64
-            shell: bash
           - os: windows-latest
             platform: win-x64
-            shell: pwsh
           - os: macos-15-intel
             platform: macos-x64
-            shell: bash
     steps:
       - uses: actions/checkout@v4
 
       - name: Fetch declared dependencies
-        shell: ${{ matrix.shell }}
         run: |
           git clone --depth 1 https://github.com/Quirewise/quirewise-types.git workspace/quirewise-types
           git clone --depth 1 https://github.com/Quirewise/quirewise-ccitt.git workspace/quirewise-ccitt
@@ -51,14 +47,12 @@ jobs:
 
       - name: Install ninja (Unix)
         if: runner.os != 'Windows'
-        shell: ${{ matrix.shell }}
         run: |
           if [ "$RUNNER_OS" = "Linux" ]; then sudo apt-get update && sudo apt-get install -y ninja-build; fi
           if [ "$RUNNER_OS" = "macOS" ]; then brew install ninja; fi
 
       - name: Configure and test static (Unix)
         if: runner.os != 'Windows'
-        shell: ${{ matrix.shell }}
         run: |
           cmake -S . -B build-static -G Ninja -DCMAKE_BUILD_TYPE=Release \
             -DQUIREWISE_TYPES_SOURCE_DIR="$PWD/workspace/quirewise-types" \
@@ -71,7 +65,6 @@ jobs:
 
       - name: Configure and test static (Windows)
         if: runner.os == 'Windows'
-        shell: ${{ matrix.shell }}
         run: |
           cmake -S . -B build-static -DCMAKE_BUILD_TYPE=Release `
             -DQUIREWISE_TYPES_SOURCE_DIR="$PWD/workspace/quirewise-types" `
@@ -84,7 +77,6 @@ jobs:
 
       - name: Configure and install shared (Unix)
         if: runner.os != 'Windows'
-        shell: ${{ matrix.shell }}
         run: |
           cmake -S . -B build-shared -G Ninja -DCMAKE_BUILD_TYPE=Release \
             -DQUIREWISE_TIFF_BUILD_SHARED=ON \
@@ -98,7 +90,6 @@ jobs:
 
       - name: Configure and install shared (Windows)
         if: runner.os == 'Windows'
-        shell: ${{ matrix.shell }}
         run: |
           cmake -S . -B build-shared -DCMAKE_BUILD_TYPE=Release `
             -DQUIREWISE_TIFF_BUILD_SHARED=ON `
@@ -111,7 +102,6 @@ jobs:
           cmake --install build-shared --config Release --prefix "$PWD/install-shared"
 
       - name: Package static, shared and source archives
-        shell: ${{ matrix.shell }}
         run: |
           python tools/make_release.py build --prefix "$PWD/install-static" --version 0.9.0 --platform ${{ matrix.platform }} --mode static --out "$PWD/dist" --deps-root "$PWD/workspace"
           python tools/make_release.py build --prefix "$PWD/install-shared" --version 0.9.0 --platform ${{ matrix.platform }} --mode shared --out "$PWD/dist" --deps-root "$PWD/workspace"
