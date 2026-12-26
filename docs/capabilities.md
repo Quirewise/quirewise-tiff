@@ -1,6 +1,6 @@
 # Quirewise TIFF capability matrix and extension backlog
 
-Version 0.9.0 · ABI 1 · MIT · public header `include/quirewise/tiff/tiff.h`
+Version 0.9.0 · ABI 1 · Apache-2.0 · public header `include/quirewise/tiff/tiff.h`
 
 This document is the authoritative capability overview for the standalone
 `quirewise-tiff` package. It complements the summary in [README](../README.md),

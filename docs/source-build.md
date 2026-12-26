@@ -12,10 +12,10 @@ quirewise-tiff-0.9.0/
   SECURITY.md  DEPENDENCIES.md  dependencies.json
   deps/
     README.md                    # pins, commits, licenses
-    quirewise-types/             # MIT, used for QwStatus
-    quirewise-ccitt/             # MIT, CCITT G3/G4
-    quirewise-deflate/           # MIT, Deflate
-    quirewise-jpeg/              # MIT, JPEG strip decoding
+    quirewise-types/             # Apache-2.0, used for QwStatus
+    quirewise-ccitt/             # Apache-2.0, CCITT G3/G4
+    quirewise-deflate/           # Apache-2.0, Deflate
+    quirewise-jpeg/              # Apache-2.0, JPEG strip decoding
   SHA256SUMS                     # per-file manifest
 ```
 

@@ -15,7 +15,7 @@ Keep a Changelog and the project adheres to Semantic Versioning.
   `docs/capabilities.md`; migration notes now point to the capability document.
 - `docs/source-build.md` and a source-archive release category
   (`quirewise-tiff-<version>-src.tar.gz` / `-src.zip`): tracked source, tests,
-  docs and extension list plus the pinned MIT dependency source trees under
+  docs and extension list plus the pinned Apache-2.0 dependency source trees under
   `deps/`, exported from committed trees (no VCS metadata, cache or build
   output), deterministic and per-file checksummed.
 - `tools/make_release.py source` and tar.gz bundle verification; the static and
