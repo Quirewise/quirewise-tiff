@@ -18,7 +18,7 @@
       "cmake_target": "Quirewise::Types",
       "version": "0.2.0",
       "commit": "348667a85e6fc3d6ef9dce7ca5db4cf477d7c1f3",
-      "license": "MIT",
+      "license": "Apache-2.0",
       "scope": "public-header (QwStatus) and link",
       "source_dir_variable": "QUIREWISE_TYPES_SOURCE_DIR"
     },
@@ -28,7 +28,7 @@
       "cmake_target": "Quirewise::Ccitt",
       "version": "0.9.0",
       "commit": "d240564d6424556bdf21593f7b66c03de2fbe577",
-      "license": "MIT",
+      "license": "Apache-2.0",
       "scope": "implementation (CCITT G3/G4)",
       "source_dir_variable": "QUIREWISE_CCITT_SOURCE_DIR"
     },
@@ -38,7 +38,7 @@
       "cmake_target": "Quirewise::Deflate",
       "version": "0.9.0",
       "commit": "33fbf844adc067986e44f3b875e03fd476c5b819",
-      "license": "MIT",
+      "license": "Apache-2.0",
       "scope": "implementation (Deflate)",
       "source_dir_variable": "QUIREWISE_DEFLATE_SOURCE_DIR"
     },
@@ -48,7 +48,7 @@
       "cmake_target": "Quirewise::Jpeg",
       "version": "0.9.0",
       "commit": "ac85095d597d801cef8dd45f9d25a38e988836af",
-      "license": "MIT",
+      "license": "Apache-2.0",
       "scope": "implementation (JPEG strip decoding)",
       "source_dir_variable": "QUIREWISE_JPEG_SOURCE_DIR"
     }

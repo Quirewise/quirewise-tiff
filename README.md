@@ -241,7 +241,7 @@ includes tamper negatives for the static, shared and source archives.
 
 The container reader, pixel decoder, predictors and colour mapping were
 migrated from `quirewise-image` commit
-`2a3c34121142dd0a7f355fdda22af525e07bc408` under the same MIT license. The
+`2a3c34121142dd0a7f355fdda22af525e07bc408` under the same Apache-2.0 license. The
 old-file/function mapping and the deliberate decoder corrections are documented
 in [docs/migration-from-image.md](docs/migration-from-image.md). The 19 corpus
 fixtures were received through the conformance corpus mapping (conformance
@@ -251,6 +251,6 @@ synthetic writes. See [tests/data/PROVENANCE.md](tests/data/PROVENANCE.md).
 
 ## Licence
 
-MIT. See [LICENSE](LICENSE) and [SECURITY.md](SECURITY.md).
+Apache-2.0. See [LICENSE](LICENSE) and [SECURITY.md](SECURITY.md).
 
 Part of the Quirewise codec family.

@@ -204,22 +204,22 @@
         {
           "package": "quirewise-types",
           "commit": "348667a85e6fc3d6ef9dce7ca5db4cf477d7c1f3",
-          "license": "MIT"
+          "license": "Apache-2.0"
         },
         {
           "package": "quirewise-ccitt",
           "commit": "d240564d6424556bdf21593f7b66c03de2fbe577",
-          "license": "MIT"
+          "license": "Apache-2.0"
         },
         {
           "package": "quirewise-deflate",
           "commit": "33fbf844adc067986e44f3b875e03fd476c5b819",
-          "license": "MIT"
+          "license": "Apache-2.0"
         },
         {
           "package": "quirewise-jpeg",
           "commit": "ac85095d597d801cef8dd45f9d25a38e988836af",
-          "license": "MIT"
+          "license": "Apache-2.0"
         }
       ],
       "verification": {

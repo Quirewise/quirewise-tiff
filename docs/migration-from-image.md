@@ -2,7 +2,7 @@
 
 This repository owns the TIFF format. The reader, predictor/colour logic and
 the TIFF writer were migrated from `quirewise-image` at commit
-`2a3c34121142dd0a7f355fdda22af525e07bc408` (MIT, Copyright (c) 2026 Quirewise
+`2a3c34121142dd0a7f355fdda22af525e07bc408` (Apache-2.0, Copyright (c) 2026 Quirewise
 contributors) and adapted to a standalone C ABI. No code was copied from
 libtiff, ImageMagick or any other third-party project.
 

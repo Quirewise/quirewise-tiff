@@ -61,10 +61,10 @@ VERSION = "0.9.0"
 DEPENDENCIES = ["quirewise-types", "quirewise-ccitt", "quirewise-deflate",
                 "quirewise-jpeg"]
 LICENSES = {
-    "quirewise-types": "MIT",
-    "quirewise-ccitt": "MIT",
-    "quirewise-deflate": "MIT",
-    "quirewise-jpeg": "MIT",
+    "quirewise-types": "Apache-2.0",
+    "quirewise-ccitt": "Apache-2.0",
+    "quirewise-deflate": "Apache-2.0",
+    "quirewise-jpeg": "Apache-2.0",
 }
 FIXED_ZIP_TIME = (1980, 1, 1, 0, 0, 0)
 REPO_DEFAULT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -374,7 +374,7 @@ def archive_source(repo, deps_root, version, out_dir, allow_dirty=False):
                   "four declared dependencies so the release can be built in an",
                   "empty directory without network access. Each tree was",
                   "exported from its tracked commit (no VCS metadata or build",
-                  "outputs). All are MIT licensed; see each directory's LICENSE.",
+                  "outputs). All are Apache-2.0 licensed; see each directory's LICENSE.",
                   "", "| Dependency | Commit | License |", "|---|---|---|"]
         for dep, commit in pins:
             readme.append("| `%s` | `%s` | %s |" %
