@@ -305,25 +305,76 @@ QwStatus qwtiff_page_count(const uint8_t *data, size_t size,
     return count ? QW_STATUS_OK : QW_STATUS_ERR_FORMAT;
 }
 
-static int tiff_read_repeated_sample(const QwTiffFile *file,
-                                     const QwTiffDirectory *directory,
+
+/* ------------------------------------------------------- tag sources ----- */
+
+QW_TIFF_LOCAL int tiff_source_tag_scalar(const QwTiffTagSource *source,
+                                         uint16_t tag, uint64_t fallback,
+                                         uint64_t *value,
+                                         QwTiffField *field_out)
+{
+    QwTiffField field;
+    if (!source->find(source->context, tag, &field)) {
+        *value = fallback;
+        return 1;
+    }
+    if (!field.count || !source->item(source->context, &field, 0u, value)) {
+        return 0;
+    }
+    if (field_out) *field_out = field;
+    return 1;
+}
+
+typedef struct QwTiffBufferSource {
+    const QwTiffFile *file;
+    const QwTiffDirectory *directory;
+} QwTiffBufferSource;
+
+static int tiff_buffer_source_find(void *context, uint16_t tag,
+                                   QwTiffField *field)
+{
+    const QwTiffBufferSource *source = (const QwTiffBufferSource *)context;
+    return tiff_find_field(source->file, source->directory, tag, field);
+}
+
+static int tiff_buffer_source_item(void *context, const QwTiffField *field,
+                                   uint64_t index, uint64_t *value)
+{
+    const QwTiffBufferSource *source = (const QwTiffBufferSource *)context;
+    return tiff_field_item(source->file, field, index, value);
+}
+
+static void tiff_buffer_source_init(const QwTiffFile *file,
+                                    const QwTiffDirectory *directory,
+                                    QwTiffBufferSource *context,
+                                    QwTiffTagSource *source)
+{
+    context->file = file;
+    context->directory = directory;
+    source->context = context;
+    source->find = tiff_buffer_source_find;
+    source->item = tiff_buffer_source_item;
+}
+
+static int tiff_read_repeated_sample(const QwTiffTagSource *source,
                                      uint16_t tag, uint16_t samples,
                                      uint64_t fallback, uint64_t *first_value)
 {
     QwTiffField field;
     uint64_t value;
     uint64_t i;
-    if (!tiff_find_field(file, directory, tag, &field)) {
+    if (!source->find(source->context, tag, &field)) {
         *first_value = fallback;
         return 1;
     }
     if (!field.count || (field.count != 1u && field.count != samples) ||
-        !tiff_field_item(file, &field, 0u, &value)) {
+        !source->item(source->context, &field, 0u, &value)) {
         return 0;
     }
     for (i = 1u; i < field.count; ++i) {
         uint64_t next;
-        if (!tiff_field_item(file, &field, i, &next) || next != value) {
+        if (!source->item(source->context, &field, i, &next) ||
+            next != value) {
             return 0;
         }
     }
@@ -331,9 +382,9 @@ static int tiff_read_repeated_sample(const QwTiffFile *file,
     return 1;
 }
 
-QW_TIFF_LOCAL QwStatus tiff_parse_image_info(const QwTiffFile *file,
-                                             const QwTiffDirectory *directory,
-                                             QwTiffImageInfo *info)
+QW_TIFF_LOCAL QwStatus tiff_parse_image_info_from(const QwTiffTagSource *source,
+                                                  int allow_large,
+                                                  QwTiffImageInfo *info)
 {
     uint64_t value;
     uint64_t width;
@@ -352,37 +403,36 @@ QW_TIFF_LOCAL QwStatus tiff_parse_image_info(const QwTiffFile *file,
     uint64_t pixels;
     size_t row_bits;
     memset(info, 0, sizeof(*info));
-    if (!tiff_tag_scalar(file, directory, TIFF_TAG_IMAGE_WIDTH, 0u, &width,
-                         NULL) ||
-        !tiff_tag_scalar(file, directory, TIFF_TAG_IMAGE_LENGTH, 0u, &height,
-                         NULL) ||
-        !tiff_tag_scalar(file, directory, TIFF_TAG_SAMPLES_PER_PIXEL, 1u,
-                         &samples, NULL) ||
+    if (!tiff_source_tag_scalar(source, TIFF_TAG_IMAGE_WIDTH, 0u, &width,
+                                NULL) ||
+        !tiff_source_tag_scalar(source, TIFF_TAG_IMAGE_LENGTH, 0u, &height,
+                                NULL) ||
+        !tiff_source_tag_scalar(source, TIFF_TAG_SAMPLES_PER_PIXEL, 1u,
+                                &samples, NULL) ||
         !width || !height || width > UINT32_MAX || height > UINT32_MAX ||
         !samples || samples > 5u ||
-        !tiff_tag_scalar(file, directory, TIFF_TAG_COMPRESSION, 1u,
-                         &compression, NULL) ||
-        !tiff_tag_scalar(file, directory, TIFF_TAG_PHOTOMETRIC, 0u,
-                         &photometric, NULL) ||
-        !tiff_tag_scalar(file, directory, TIFF_TAG_ORIENTATION, 1u,
-                         &orientation, NULL) ||
-        !tiff_tag_scalar(file, directory, TIFF_TAG_FILL_ORDER, 1u,
-                         &fill_order, NULL) ||
-        !tiff_tag_scalar(file, directory, TIFF_TAG_PLANAR_CONFIGURATION, 1u,
-                         &planar, NULL) ||
-        !tiff_tag_scalar(file, directory, TIFF_TAG_PREDICTOR, 1u, &predictor,
-                         NULL) ||
-        !tiff_tag_scalar(file, directory, TIFF_TAG_T6_OPTIONS, 0u,
-                         &t6_options, NULL) ||
-        !tiff_read_repeated_sample(file, directory,
-                                   TIFF_TAG_BITS_PER_SAMPLE, (uint16_t)samples,
-                                   1u, &bits) ||
-        !tiff_read_repeated_sample(file, directory, TIFF_TAG_SAMPLE_FORMAT,
+        !tiff_source_tag_scalar(source, TIFF_TAG_COMPRESSION, 1u,
+                                &compression, NULL) ||
+        !tiff_source_tag_scalar(source, TIFF_TAG_PHOTOMETRIC, 0u,
+                                &photometric, NULL) ||
+        !tiff_source_tag_scalar(source, TIFF_TAG_ORIENTATION, 1u,
+                                &orientation, NULL) ||
+        !tiff_source_tag_scalar(source, TIFF_TAG_FILL_ORDER, 1u,
+                                &fill_order, NULL) ||
+        !tiff_source_tag_scalar(source, TIFF_TAG_PLANAR_CONFIGURATION, 1u,
+                                &planar, NULL) ||
+        !tiff_source_tag_scalar(source, TIFF_TAG_PREDICTOR, 1u, &predictor,
+                                NULL) ||
+        !tiff_source_tag_scalar(source, TIFF_TAG_T6_OPTIONS, 0u,
+                                &t6_options, NULL) ||
+        !tiff_read_repeated_sample(source, TIFF_TAG_BITS_PER_SAMPLE,
+                                   (uint16_t)samples, 1u, &bits) ||
+        !tiff_read_repeated_sample(source, TIFF_TAG_SAMPLE_FORMAT,
                                    (uint16_t)samples, 1u, &sample_format)) {
         return QW_STATUS_ERR_FORMAT;
     }
-    if (!tiff_tag_scalar(file, directory, TIFF_TAG_ROWS_PER_STRIP, height,
-                         &rows_per_strip, NULL) ||
+    if (!tiff_source_tag_scalar(source, TIFF_TAG_ROWS_PER_STRIP, height,
+                                &rows_per_strip, NULL) ||
         !rows_per_strip || rows_per_strip > UINT32_MAX || orientation < 1u ||
         orientation > 8u || fill_order < 1u || fill_order > 2u || planar != 1u ||
         compression > UINT16_MAX ||
@@ -422,8 +472,8 @@ QW_TIFF_LOCAL QwStatus tiff_parse_image_info(const QwTiffFile *file,
             return QW_STATUS_ERR_UNSUPPORTED;
         }
         if (compression == QW_TIFF_COMPRESSION_CCITT_G3 &&
-            tiff_tag_scalar(file, directory, TIFF_TAG_T4_OPTIONS, 0u,
-                            &t4_options, NULL) &&
+            tiff_source_tag_scalar(source, TIFF_TAG_T4_OPTIONS, 0u,
+                                   &t4_options, NULL) &&
             (t4_options & 1u)) {
             info->t4_2d = 1;
         }
@@ -459,20 +509,18 @@ QW_TIFF_LOCAL QwStatus tiff_parse_image_info(const QwTiffFile *file,
     }
     if (samples == info->base_samples + 1u) {
         QwTiffField extra;
-        if (!tiff_find_field(file, directory, TIFF_TAG_EXTRA_SAMPLES,
-                             &extra) ||
-            extra.count != 1u || !tiff_field_item(file, &extra, 0u, &value) ||
+        if (!source->find(source->context, TIFF_TAG_EXTRA_SAMPLES, &extra) ||
+            extra.count != 1u ||
+            !source->item(source->context, &extra, 0u, &value) ||
             (value != 1u && value != 2u)) {
             return QW_STATUS_ERR_UNSUPPORTED;
         }
         info->extra_sample_type = (uint16_t)value;
-        /* Unassociated (straight) alpha is returned verbatim as RGBA32:
-         * RGB stays the stored colour and the alpha sample is the fourth
-         * byte.  Associated alpha (value 1) keeps the historical
-         * composite-over-white RGB24/GRAY8 path. */
-        if (info->extra_sample_type == 2u) {
-            info->output_channels = 4;
-        }
+        /* M7: both alpha kinds are returned straight as RGBA32. Unassociated
+         * (2) is copied verbatim (M6 semantics). Associated (1) stores
+         * colour premultiplied by alpha and is de-premultiplied by the pixel
+         * converter (see the header for the exact formula). */
+        info->output_channels = 4;
     }
     if (width > SIZE_MAX / samples || width * samples > SIZE_MAX / bits) {
         return QW_STATUS_ERR_FORMAT;
@@ -481,7 +529,8 @@ QW_TIFF_LOCAL QwStatus tiff_parse_image_info(const QwTiffFile *file,
     if (row_bits > SIZE_MAX - 7u) return QW_STATUS_ERR_FORMAT;
     info->source_row_bytes = (row_bits + 7u) / 8u;
     if (height > SIZE_MAX / width) return QW_STATUS_ERR_FORMAT;
-    if (!tiff_dimensions_within_limits((uint32_t)width, (uint32_t)height)) {
+    if (!allow_large &&
+        !tiff_dimensions_within_limits((uint32_t)width, (uint32_t)height)) {
         return QW_STATUS_ERR_RESOURCE_LIMIT;
     }
     pixels = width * height;
@@ -513,16 +562,16 @@ QW_TIFF_LOCAL QwStatus tiff_parse_image_info(const QwTiffFile *file,
         }
         info->output_photometric = QW_TIFF_PHOTOMETRIC_RGB;
     }
-    if (tiff_find_field(file, directory, TIFF_TAG_TILE_OFFSETS,
-                        &info->tile_offsets_field) &&
-        tiff_find_field(file, directory, TIFF_TAG_TILE_BYTE_COUNTS,
-                        &info->tile_byte_counts_field)) {
+    if (source->find(source->context, TIFF_TAG_TILE_OFFSETS,
+                     &info->tile_offsets_field) &&
+        source->find(source->context, TIFF_TAG_TILE_BYTE_COUNTS,
+                     &info->tile_byte_counts_field)) {
         uint64_t tile_width = 0u;
         uint64_t tile_length = 0u;
-        if (!tiff_tag_scalar(file, directory, TIFF_TAG_TILE_WIDTH, 0u,
-                             &tile_width, NULL) ||
-            !tiff_tag_scalar(file, directory, TIFF_TAG_TILE_LENGTH, 0u,
-                             &tile_length, NULL) ||
+        if (!tiff_source_tag_scalar(source, TIFF_TAG_TILE_WIDTH, 0u,
+                                    &tile_width, NULL) ||
+            !tiff_source_tag_scalar(source, TIFF_TAG_TILE_LENGTH, 0u,
+                                    &tile_length, NULL) ||
             !tile_width || !tile_length || tile_width > UINT32_MAX ||
             tile_length > UINT32_MAX || (bits != 8u && bits != 16u)) {
             return QW_STATUS_ERR_UNSUPPORTED;
@@ -533,21 +582,21 @@ QW_TIFF_LOCAL QwStatus tiff_parse_image_info(const QwTiffFile *file,
         info->tile_offsets = &info->tile_offsets_field;
         info->tile_byte_counts = &info->tile_byte_counts_field;
     } else {
-        if (!tiff_find_field(file, directory, TIFF_TAG_STRIP_OFFSETS,
-                             &info->strip_offsets_field) ||
-            !tiff_find_field(file, directory, TIFF_TAG_STRIP_BYTE_COUNTS,
-                             &info->strip_byte_counts_field)) {
+        if (!source->find(source->context, TIFF_TAG_STRIP_OFFSETS,
+                          &info->strip_offsets_field) ||
+            !source->find(source->context, TIFF_TAG_STRIP_BYTE_COUNTS,
+                          &info->strip_byte_counts_field)) {
             return QW_STATUS_ERR_UNSUPPORTED;
         }
         info->strip_offsets = &info->strip_offsets_field;
         info->strip_byte_counts = &info->strip_byte_counts_field;
     }
-    if (tiff_find_field(file, directory, TIFF_TAG_COLOR_MAP,
-                        &info->color_map_field)) {
+    if (source->find(source->context, TIFF_TAG_COLOR_MAP,
+                     &info->color_map_field)) {
         info->color_map = &info->color_map_field;
     }
-    if (tiff_find_field(file, directory, TIFF_TAG_JPEG_TABLES,
-                        &info->jpeg_tables_field)) {
+    if (source->find(source->context, TIFF_TAG_JPEG_TABLES,
+                     &info->jpeg_tables_field)) {
         info->jpeg_tables = &info->jpeg_tables_field;
     }
     if (info->photometric == QW_TIFF_PHOTOMETRIC_PALETTE) {
@@ -581,10 +630,20 @@ QW_TIFF_LOCAL QwStatus tiff_parse_image_info(const QwTiffFile *file,
     return QW_STATUS_OK;
 }
 
+QW_TIFF_LOCAL QwStatus tiff_parse_image_info(const QwTiffFile *file,
+                                             const QwTiffDirectory *directory,
+                                             QwTiffImageInfo *info)
+{
+    QwTiffBufferSource context;
+    QwTiffTagSource source;
+    tiff_buffer_source_init(file, directory, &context, &source);
+    return tiff_parse_image_info_from(&source, 0, info);
+}
+
 /* Fills the directory-level view from raw tags. Returns 1 on success. */
-static int tiff_read_raw_page_info(const QwTiffFile *file,
-                                   const QwTiffDirectory *directory,
-                                   size_t page_index, QwTiffPageInfo *info)
+QW_TIFF_LOCAL int tiff_read_raw_page_info_from(
+    const QwTiffTagSource *source, const QwTiffDirectoryMeta *meta,
+    QwTiffPageInfo *info)
 {
     uint64_t value;
     uint64_t width;
@@ -593,12 +652,12 @@ static int tiff_read_raw_page_info(const QwTiffFile *file,
     uint64_t bits;
     QwTiffField field;
     memset(info, 0, sizeof(*info));
-    if (!tiff_tag_scalar(file, directory, TIFF_TAG_IMAGE_WIDTH, 0u, &width,
-                         NULL) ||
-        !tiff_tag_scalar(file, directory, TIFF_TAG_IMAGE_LENGTH, 0u, &height,
-                         NULL) ||
-        !tiff_tag_scalar(file, directory, TIFF_TAG_SAMPLES_PER_PIXEL, 1u,
-                         &samples, NULL) ||
+    if (!tiff_source_tag_scalar(source, TIFF_TAG_IMAGE_WIDTH, 0u, &width,
+                                NULL) ||
+        !tiff_source_tag_scalar(source, TIFF_TAG_IMAGE_LENGTH, 0u, &height,
+                                NULL) ||
+        !tiff_source_tag_scalar(source, TIFF_TAG_SAMPLES_PER_PIXEL, 1u,
+                                &samples, NULL) ||
         !width || !height || width > UINT32_MAX || height > UINT32_MAX ||
         !samples || samples > UINT16_MAX) {
         return 0;
@@ -606,73 +665,73 @@ static int tiff_read_raw_page_info(const QwTiffFile *file,
     info->width = (uint32_t)width;
     info->height = (uint32_t)height;
     info->samples_per_pixel = (uint16_t)samples;
-    info->ifd_offset = (uint64_t)directory->entries_offset -
-                       (file->big_tiff ? 8u : 2u);
-    info->entry_count = directory->entry_count;
-    info->next_ifd_offset = directory->next_ifd;
-    info->big_tiff = (uint8_t)file->big_tiff;
-    info->big_endian = (uint8_t)file->big_endian;
+    info->ifd_offset = meta->ifd_offset;
+    info->entry_count = meta->entry_count;
+    info->next_ifd_offset = meta->next_ifd;
+    info->big_tiff = (uint8_t)meta->big_tiff;
+    info->big_endian = (uint8_t)meta->big_endian;
 
-    if (tiff_tag_scalar(file, directory, TIFF_TAG_BITS_PER_SAMPLE, 1u, &bits,
-                        NULL)) {
+    if (tiff_source_tag_scalar(source, TIFF_TAG_BITS_PER_SAMPLE, 1u, &bits,
+                               NULL)) {
         info->bits_per_sample = (uint16_t)(bits > UINT16_MAX ? 0u : bits);
     }
-    if (tiff_tag_scalar(file, directory, TIFF_TAG_COMPRESSION, 1u, &value,
-                        NULL)) {
+    if (tiff_source_tag_scalar(source, TIFF_TAG_COMPRESSION, 1u, &value,
+                               NULL)) {
         info->compression = (uint16_t)(value > UINT16_MAX ? 0u : value);
     }
-    if (tiff_tag_scalar(file, directory, TIFF_TAG_PHOTOMETRIC, 0u, &value,
-                        NULL)) {
+    if (tiff_source_tag_scalar(source, TIFF_TAG_PHOTOMETRIC, 0u, &value,
+                               NULL)) {
         info->photometric = (uint16_t)(value > UINT16_MAX ? 0u : value);
     }
-    if (tiff_tag_scalar(file, directory, TIFF_TAG_ORIENTATION, 1u, &value,
-                        NULL)) {
+    if (tiff_source_tag_scalar(source, TIFF_TAG_ORIENTATION, 1u, &value,
+                               NULL)) {
         info->orientation = (uint16_t)(value > UINT16_MAX ? 0u : value);
     }
-    if (tiff_tag_scalar(file, directory, TIFF_TAG_FILL_ORDER, 1u, &value,
-                        NULL)) {
+    if (tiff_source_tag_scalar(source, TIFF_TAG_FILL_ORDER, 1u, &value,
+                               NULL)) {
         info->fill_order = (uint16_t)(value > UINT16_MAX ? 0u : value);
     }
-    if (tiff_tag_scalar(file, directory, TIFF_TAG_PLANAR_CONFIGURATION, 1u,
-                        &value, NULL)) {
+    if (tiff_source_tag_scalar(source, TIFF_TAG_PLANAR_CONFIGURATION, 1u,
+                               &value, NULL)) {
         info->planar_configuration = (uint16_t)(value > UINT16_MAX ? 0u : value);
     }
-    if (tiff_tag_scalar(file, directory, TIFF_TAG_PREDICTOR, 1u, &value,
-                        NULL)) {
+    if (tiff_source_tag_scalar(source, TIFF_TAG_PREDICTOR, 1u, &value,
+                               NULL)) {
         info->predictor = (uint16_t)(value > UINT16_MAX ? 0u : value);
     }
-    if (tiff_tag_scalar(file, directory, TIFF_TAG_SAMPLE_FORMAT, 1u, &value,
-                        NULL)) {
+    if (tiff_source_tag_scalar(source, TIFF_TAG_SAMPLE_FORMAT, 1u, &value,
+                               NULL)) {
         info->sample_format = (uint16_t)(value > UINT16_MAX ? 0u : value);
     }
-    if (tiff_tag_scalar(file, directory, TIFF_TAG_ROWS_PER_STRIP, height,
-                        &value, NULL)) {
+    if (tiff_source_tag_scalar(source, TIFF_TAG_ROWS_PER_STRIP, height,
+                               &value, NULL)) {
         info->rows_per_strip = (uint32_t)(value > UINT32_MAX ? 0u : value);
     }
-    if (tiff_find_field(file, directory, TIFF_TAG_TILE_OFFSETS, &field)) {
+    if (source->find(source->context, TIFF_TAG_TILE_OFFSETS, &field)) {
         info->tiled = 1;
-        if (tiff_tag_scalar(file, directory, TIFF_TAG_TILE_WIDTH, 0u,
-                            &value, NULL) && value <= UINT32_MAX) {
+        if (tiff_source_tag_scalar(source, TIFF_TAG_TILE_WIDTH, 0u,
+                                   &value, NULL) &&
+            value <= UINT32_MAX) {
             info->tile_width = (uint32_t)value;
         }
-        if (tiff_tag_scalar(file, directory, TIFF_TAG_TILE_LENGTH, 0u,
-                            &value, NULL) && value <= UINT32_MAX) {
+        if (tiff_source_tag_scalar(source, TIFF_TAG_TILE_LENGTH, 0u,
+                                   &value, NULL) &&
+            value <= UINT32_MAX) {
             info->tile_length = (uint32_t)value;
         }
     }
-    if (tiff_find_field(file, directory, TIFF_TAG_EXTRA_SAMPLES, &field) &&
-        field.count && tiff_field_item(file, &field, 0u, &value) &&
+    if (source->find(source->context, TIFF_TAG_EXTRA_SAMPLES, &field) &&
+        field.count && source->item(source->context, &field, 0u, &value) &&
         value <= 2u) {
         info->extra_sample_type = (uint16_t)value;
         info->has_alpha = (uint8_t)(value != 0u);
     }
-    (void)page_index;
 
-    /* Determine whether the pixel decoder accepts this page, and fill the
-     * upright geometry from the validated metadata when it does. */
+    /* Determine whether the legacy pixel decoder accepts this page, and fill
+     * the upright geometry from the validated metadata when it does. */
     {
         QwTiffImageInfo parsed;
-        QwStatus status = tiff_parse_image_info(file, directory, &parsed);
+        QwStatus status = tiff_parse_image_info_from(source, 0, &parsed);
         info->decode_supported = status == QW_STATUS_OK;
         info->decode_status = status;
         if (status == QW_STATUS_OK) {
@@ -712,6 +771,9 @@ QwStatus qwtiff_page_info(const uint8_t *data, size_t size, size_t page_index,
 {
     QwTiffFile file;
     QwTiffDirectory directory;
+    QwTiffBufferSource context;
+    QwTiffTagSource source;
+    QwTiffDirectoryMeta meta;
     QwStatus status = QW_STATUS_OK;
     if (out_info) memset(out_info, 0, sizeof(*out_info));
     if (!data || !size || !out_info) return QW_STATUS_ERR_INVALID_ARGUMENT;
@@ -719,7 +781,14 @@ QwStatus qwtiff_page_info(const uint8_t *data, size_t size, size_t page_index,
     if (!tiff_get_page_directory(&file, page_index, &directory, &status)) {
         return status == QW_STATUS_OK ? QW_STATUS_ERR_FORMAT : status;
     }
-    if (!tiff_read_raw_page_info(&file, &directory, page_index, out_info)) {
+    tiff_buffer_source_init(&file, &directory, &context, &source);
+    meta.ifd_offset = (uint64_t)directory.entries_offset -
+                      (file.big_tiff ? 8u : 2u);
+    meta.entry_count = directory.entry_count;
+    meta.next_ifd = directory.next_ifd;
+    meta.big_tiff = file.big_tiff;
+    meta.big_endian = file.big_endian;
+    if (!tiff_read_raw_page_info_from(&source, &meta, out_info)) {
         return QW_STATUS_ERR_FORMAT;
     }
     return QW_STATUS_OK;

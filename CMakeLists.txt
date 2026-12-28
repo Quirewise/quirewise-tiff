@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(QuirewiseTiff VERSION 0.9.0 LANGUAGES C)
+project(QuirewiseTiff VERSION 0.10.1 LANGUAGES C)
 
 # Quirewise TIFF: standalone TIFF/BigTIFF reader and writer.
 #
@@ -87,7 +87,8 @@ add_library(quirewise_tiff ${QW_LIBRARY_TYPE}
     src/tiff_api.c
     src/tiff_parse.c
     src/tiff_decode.c
-    src/tiff_encode.c)
+    src/tiff_encode.c
+    src/tiff_stream.c)
 add_library(Quirewise::Tiff ALIAS quirewise_tiff)
 set_target_properties(quirewise_tiff PROPERTIES
     EXPORT_NAME Tiff
@@ -183,6 +184,7 @@ if(BUILD_TESTING)
     endfunction()
 
     qw_tiff_test(quirewise_tiff_test tests/tiff_test.c)
+    qw_tiff_test(quirewise_tiff_stream_test tests/tiff_stream_test.c)
     qw_tiff_test(quirewise_tiff_encode_test tests/tiff_encode_test.c)
     qw_tiff_test(quirewise_tiff_fuzz_smoke tests/tiff_fuzz_smoke.c)
 

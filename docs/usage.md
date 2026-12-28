@@ -157,20 +157,122 @@ unsupported, `6` decode, `7` resource limit, `8` I/O or memory, `9` internal.
 ctest --test-dir build --output-on-failure
 
 # Release bundle and checksum verification
-python tools/make_release.py build --prefix install-static --version 0.9.0 \
+python tools/make_release.py build --prefix install-static --version 0.10.1 \
   --platform win-x64 --mode static --out dist
-python tools/make_release.py build --prefix install-shared --version 0.9.0 \
+python tools/make_release.py build --prefix install-shared --version 0.10.1 \
   --platform win-x64 --mode shared --out dist
 python tools/make_release.py source --repo . --deps-root <deps-dir> \
-  --version 0.9.0 --out dist
+  --version 0.10.1 --out dist
 python tools/make_release.py verify --dist dist
 python tools/make_release.py verify-bundle \
-  --archive dist/quirewise-tiff-0.9.0-src.tar.gz
+  --archive dist/quirewise-tiff-0.10.1-src.tar.gz
 python tools/make_release.py verify-bundle \
-  --archive dist/quirewise-tiff-0.9.0-win-x64-static.zip
+  --archive dist/quirewise-tiff-0.10.1-win-x64-static.zip
 ```
 
 The source archive (`quirewise-tiff-<version>-src.tar.gz` / `-src.zip`) contains
 the tracked source, tests and docs plus the pinned dependency source trees under
 `deps/`; see [source-build.md](source-build.md) for the empty-directory rebuild
 and consumer instructions.
+
+
+## Positional streaming API (M7, 0.10.1)
+
+The whole-buffer functions above are unchanged. For large images use the
+appended positional API. There is no file buffer: supply a `read_at` callback
+and the exact 64-bit total size; the library asks only for header/directory
+bytes, the offset/count items of sampled strips/tiles and those blocks' bytes.
+
+```c
+static QwStatus my_read(void *user, uint64_t off, uint8_t *dst, size_t n,
+                        size_t *got)
+{
+    /* pread-style read from your file at 64-bit offset; 0..n bytes, *got set */
+    return read_from_my_file(user, off, dst, n, got);
+}
+
+QwTiffStreamOptions o = {0};
+o.struct_size = sizeof(o);
+o.read_at = my_read;
+o.user = my_file;
+o.total_size = my_file_size;      /* exact logical size, 64-bit */
+o.page_index = 0;                 /* 0-based IFD page */
+o.x = 16256; o.y = 16256;         /* stored-coordinate window */
+o.width = 256; o.height = 256;    /* window size; out_* = 0 -> window size */
+o.sampling = 1;                   /* 0/1 nearest, 2 rational whole-page */
+o.cancel = my_cancel; o.cancel_user = my_cancel_state; /* optional */
+o.max_working_bytes = 4u * 1024u * 1024u;   /* 0 = uncapped */
+o.max_output_bytes = 1u * 1024u * 1024u;    /* 0 = uncapped */
+
+QwTiffStreamProbe probe;
+if (qwtiff_stream_probe(&o, &probe) == QW_STATUS_OK && probe.stream_supported) {
+    uint32_t ow = o.out_width ? o.out_width : o.width;
+    uint32_t oh = o.out_height ? o.out_height : o.height;
+    uint8_t *rgba = malloc((size_t)ow * oh * 4u);
+    QwTiffStreamStats st;
+    QwStatus rc = qwtiff_decode_region_stream(o.page_index, &o, rgba,
+                                              (size_t)ow * oh * 4u, &st);
+    if (rc == QW_STATUS_OK) {
+        /* rgba: tight straight RGBA8; st.bytes_read, st.blocks_decoded,
+         * st.working_bytes, st.temp_bytes, st.block_peak_bytes, st.output_bytes */
+    }
+    free(rgba);
+}
+```
+
+* `probe.stream_supported == 0` with `fallback == QW_TIFF_STREAM_FALLBACK_ORIENTATION`
+  means Orientation is 2..8: apply orientation in your upright fallback path
+  (the stream decoder never rotates). Other fallback values: 1 layout
+  unsupported, 3/4 budget, 5 cancelled, 6 I/O, 7 format (see the header).
+* Windows are in stored coordinates; the output is always 4-channel straight
+  RGBA8. `ExtraSamples=1` is de-premultiplied with `a8==0 -> RGB 0`, else
+  `min(255, floor((2*c8*255+a8)/(2*a8)))`; `ExtraSamples=2` passes through
+  verbatim; no alpha gives `A=255`.
+* Rational sampling (`sampling = 2`, M7 canonical v2): `x = y = 0`,
+  `scale_num/scale_den` is the source-to-scaled ratio and
+  `scale_origin_x/y` is the scaled coordinate of output pixel 0. The scaled
+  content size is `dw = max(1, round(W*scale_num/scale_den))`,
+  `dh = max(1, round(H*scale_num/scale_den))` (page dimensions `W x H`).
+  Output pixel `(ox,oy)` maps to scaled `(origin_x+ox, origin_y+oy)`; outside
+  `[0,dw) x [0,dh)` the pixel stays `(0,0,0,0)`; otherwise the source index is
+  `sx = min(W-1, floor((2*(origin_x+ox)+1)*W/(2*dw)))` and likewise `sy` with
+  `H`/`dh`. The denominator is the rounded content size, not `den/num`, so
+  canonical fit references match on both axes even for non-integer
+  `H*num/den` (18000x10000 at 8/75: dh=1067, content row 25 -> source 238,
+  not 239). To place a `dw x dh` scaled image at canvas offset `(cx, cy)`
+  inside a `vw x vh` viewport pass `out_width=vw`, `out_height=vh`,
+  `scale_num/scale_den` reduced from the contain scale, `scale_origin_x=-cx`,
+  `scale_origin_y=-cy`, and the page dimensions as `width`/`height` (for
+  sampling 2 the window width/height are validated but the mapping always
+  covers the whole page). Nearest sampling is unaffected.
+* A session reuses parsed page metadata and touched block descriptors:
+
+```c
+QwTiffStreamSession *s = NULL;
+qwtiff_stream_session_create(&o, &s);
+for (;;) {
+    QwStatus rc = qwtiff_stream_session_decode(s, &o, rgba, rgba_size, &st);
+    /* repeat calls on the same page read only the needed block payloads;
+     * st.index_bytes / qwtiff_stream_session_index_bytes(s) report cached
+     * bytes; qwtiff_stream_session_fixed_bytes() is fixed overhead. */
+}
+qwtiff_stream_session_close(s);
+```
+
+* Memory accounting: `working_bytes` covers TIFF-owned metadata, the largest
+  decoded block, the compressed block buffer and codec scratch; it excludes
+  the caller's output buffer (bounded by `max_output_bytes`) and session-cached
+  bytes (`index_bytes`). JPEG strip decoding allocates inside `quirewise-jpeg`;
+  those internal bytes are unknown, flagged by `QW_TIFF_STREAM_STATS_SCRATCH_UNKNOWN`,
+  and `working_bytes` is a lower bound for those blocks. For all other
+  compressions every TIFF allocation is counted.
+* Positional page access without streaming: `qwtiff_page_count_from`,
+  `qwtiff_page_info_from` take a `QwTiffReader {struct_size, context, size,
+  read_at, bytes_requested, bytes_read}` and equal the whole-buffer results
+  without reading pixel data. `qwtiff_decode_page_from` is an explicit
+  whole-file/whole-page fallback.
+* Limits: no 32768/20M-pixel cap in the stream path; a single strip/tile that
+  covers a huge page is refused by `max_working_bytes` (set a budget for large
+  pages). Unsupported layouts never silently full-decode; the caller decides.
+
+See `tests/tiff_stream_test.c` for complete streaming API examples.

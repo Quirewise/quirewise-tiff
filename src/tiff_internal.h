@@ -104,6 +104,37 @@ typedef struct QwTiffImageInfo {
     const QwTiffField *jpeg_tables;
 } QwTiffImageInfo;
 
+/*
+ * Tag source abstraction: lets one metadata validator serve both the legacy
+ * whole-buffer reader (QwTiffFile + directory) and the positional streaming
+ * reader (tag descriptors gathered by a chunked IFD scan). find() reports a
+ * tag; item() reads one typed value (inline or out-of-line in file order).
+ */
+typedef struct QwTiffTagSource {
+    void *context;
+    int (*find)(void *context, uint16_t tag, QwTiffField *field);
+    int (*item)(void *context, const QwTiffField *field, uint64_t index,
+                uint64_t *value);
+} QwTiffTagSource;
+
+typedef struct QwTiffDirectoryMeta {
+    uint64_t ifd_offset;
+    uint64_t entry_count;
+    uint64_t next_ifd;
+    int big_tiff;
+    int big_endian;
+} QwTiffDirectoryMeta;
+
+QW_TIFF_LOCAL int tiff_source_tag_scalar(const QwTiffTagSource *source,
+                                         uint16_t tag, uint64_t fallback,
+                                         uint64_t *value,
+                                         QwTiffField *field_out);
+QW_TIFF_LOCAL QwStatus tiff_parse_image_info_from(
+    const QwTiffTagSource *source, int allow_large, QwTiffImageInfo *info);
+QW_TIFF_LOCAL int tiff_read_raw_page_info_from(
+    const QwTiffTagSource *source, const QwTiffDirectoryMeta *meta,
+    QwTiffPageInfo *info);
+
 QW_TIFF_LOCAL int tiff_dimensions_within_limits(uint32_t width, uint32_t height);
 QW_TIFF_LOCAL int tiff_range_ok(const QwTiffFile *file, uint64_t offset,
                                 uint64_t length);
@@ -130,5 +161,36 @@ QW_TIFF_LOCAL int tiff_tag_scalar(const QwTiffFile *file,
 QW_TIFF_LOCAL QwStatus tiff_parse_image_info(const QwTiffFile *file,
                                              const QwTiffDirectory *directory,
                                              QwTiffImageInfo *info);
+
+/* Shared block decompression: source is one compressed strip/tile, already
+ * range-checked by the caller; destination holds rows*row_bytes decompressed
+ * samples with fill order and predictor 1/2/3 applied. jpeg_tables may be NULL
+ * with size 0. scratch (optional) receives the peak transient allocation made
+ * inside the call and the "codec internals unknown" flag (JPEG). */
+typedef struct QwTiffScratchStats {
+    uint64_t peak_bytes;
+    int codec_internal_unknown;
+} QwTiffScratchStats;
+
+QW_TIFF_LOCAL QwStatus tiff_decode_block_buffer(
+    const uint8_t *source, size_t source_size, const uint8_t *jpeg_tables,
+    size_t jpeg_tables_size, const QwTiffImageInfo *info, int big_endian,
+    uint32_t width, uint32_t rows, size_t row_bytes, uint8_t *destination,
+    size_t destination_size, QwTiffScratchStats *scratch);
+
+/* Shared per-pixel normalisation to straight RGBA8 (same rules as the full
+ * decoder): palette lookup (palette is entries*3 RGB bytes), photometric
+ * conversion, alpha extraction and ExtraSamples=1 de-premultiplication.
+ * Returns 0 when a palette index is out of range. */
+typedef struct QwTiffPixelEnv {
+    const QwTiffImageInfo *info;
+    int big_endian;
+    const uint8_t *palette;
+    size_t palette_entries;
+} QwTiffPixelEnv;
+
+QW_TIFF_LOCAL int tiff_pixel_rgba(const QwTiffPixelEnv *env,
+                                  const uint8_t *row, uint32_t x,
+                                  uint8_t rgba[4]);
 
 #endif /* QUIREWISE_TIFF_INTERNAL_H */
