@@ -23,7 +23,8 @@
  * IFD chains, strips and tiles, compression NONE/CCITT T.4/T.6/LZW/JPEG
  * (old and new)/Deflate (old and Adobe/PKZIP)/PackBits, predictors 1/2/3,
  * integer samples 1/2/4/8/16/32-bit and IEEE float 16/32/64-bit, grayscale,
- * RGB, palette, CMYK/separated, YCbCr, alpha (composited over white), and
+ * RGB, palette, CMYK/separated, YCbCr, alpha (unassociated alpha decodes to
+ * RGBA32 straight alpha; associated alpha is still composited over white), and
  * Orientation 1..8 normalised to upright.
  *
  * Write coverage is documented on QwTiffEncodeOptions below and in README.md;
@@ -125,7 +126,8 @@ typedef enum QwTiffPixelFormat {
     QW_TIFF_PIXEL_GRAY8 = 1, /* one 8-bit sample per pixel */
     QW_TIFF_PIXEL_RGB24 = 2, /* three 8-bit samples per pixel, R,G,B */
     QW_TIFF_PIXEL_GRAY16 = 3, /* one host-endian uint16_t per pixel */
-    QW_TIFF_PIXEL_RGB48 = 4   /* three host-endian uint16_t per pixel, R,G,B */
+    QW_TIFF_PIXEL_RGB48 = 4,  /* three host-endian uint16_t per pixel, R,G,B */
+    QW_TIFF_PIXEL_RGBA32 = 5  /* four 8-bit samples: straight R,G,B,A */
 } QwTiffPixelFormat;
 
 /*
@@ -133,9 +135,11 @@ typedef enum QwTiffPixelFormat {
  *
  * For decode: pixels is malloc-owned by the library and released with
  * qwtiff_image_free(); size, width, height, channels and format describe the
- * tightly packed row-major buffer. The decoder always normalises to 8-bit
- * GRAY8 or RGB24 (the existing Image decoder behaviour): samples are scaled
- * to 0..255, alpha is composited over white, and orientation is applied so
+ * tightly packed row-major buffer. The decoder normalises to 8-bit GRAY8,
+ * RGB24 or (for ExtraSamples=2 / unassociated alpha pages) RGBA32 straight
+ * alpha: samples are scaled to 0..255, an unassociated alpha sample is
+ * emitted verbatim as the fourth byte, associated alpha (ExtraSamples=1) is
+ * still composited over white to RGB24/GRAY8, and orientation is applied so
  * the result is upright.
  *
  * For encode: the caller owns pixels. Data must be tightly packed row-major
@@ -148,7 +152,7 @@ typedef struct QwTiffImage {
     size_t size;
     uint32_t width;
     uint32_t height;
-    uint32_t channels; /* 1 or 3 */
+    uint32_t channels; /* 1, 3 or 4 (RGBA32 straight alpha) */
     int format;        /* QwTiffPixelFormat */
     uint32_t orientation; /* orientation tag applied (decode) or read (encode) */
     size_t page_index;    /* page this image came from (decode) */
@@ -171,7 +175,7 @@ typedef struct QwTiffPageInfo {
     uint32_t height;
     uint32_t output_width;
     uint32_t output_height;
-    uint16_t output_channels; /* 1 (GRAY8) or 3 (RGB24) when supported */
+    uint16_t output_channels; /* 1 (GRAY8), 3 (RGB24) or 4 (RGBA32 straight alpha) when supported */
 
     uint16_t bits_per_sample;
     uint16_t samples_per_pixel;
@@ -223,7 +227,8 @@ QW_TIFF_API QwStatus qwtiff_page_info(const uint8_t *data, size_t size,
                                       QwTiffPageInfo *out_info);
 
 /*
- * Decodes one page to 8-bit GRAY8 or RGB24, upright (Orientation applied).
+ * Decodes one page to 8-bit GRAY8, RGB24 or RGBA32 straight alpha (pages
+ * whose ExtraSamples is 2/unassociated), upright (Orientation applied).
  * page_index is zero-based in IFD chain order. On success *out_image owns its
  * pixel buffer; on failure *out_image is zeroed.
  */

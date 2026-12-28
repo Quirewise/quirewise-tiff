@@ -33,7 +33,7 @@ summarise the verified Windows x64 (MinGW gcc 15.2) results.
 |---|---|---|---|
 | Probe | 已实现并实测 | `II*\0`, `MM\0*`, BigTIFF `II+\0`/`MM\0+` with valid first IFD; non-TIFF, short and out-of-range headers return false | `quirewise_tiff_test` (25 fixtures + malformed), `quirewise_tiff_tool` |
 | Parse | 已实现并实测 | IFD chains (classic 32-bit, BigTIFF 64-bit), tags, strips/tiles tables, predictor, orientation, palette, JPEGTables, ExtraSamples, T4/T6 options; cycle detection; per-page metadata without pixel decode | `quirewise_tiff_test` fixtures + crafted, `quirewise_tiff_fuzz_smoke` |
-| Decode | 已实现并实测 | Normalises to 8-bit GRAY8/RGB24; 1/2/4/8/16/32-bit unsigned and 16/32/64-bit IEEE float; NONE, PackBits, LZW, Deflate, CCITT G3 1D/2D, G4, JPEG; grayscale, RGB, palette, CMYK, YCbCr; predictors 1/2/3; fill order 1/2; orientation 1–8; alpha composited over white | `quirewise_tiff_test` (19 corpus + extras vs references and ImageMagick) |
+| Decode | 已实现并实测 | Normalises to 8-bit GRAY8/RGB24/RGBA32; 1/2/4/8/16/32-bit unsigned and 16/32/64-bit IEEE float; NONE, PackBits, LZW, Deflate, CCITT G3 1D/2D, G4, JPEG; grayscale, RGB, palette, CMYK, YCbCr; predictors 1/2/3; fill order 1/2; orientation 1–8; ExtraSamples=2 unassociated alpha → straight RGBA32; ExtraSamples=1 associated alpha composited over white | `quirewise_tiff_test` (19 corpus + extras vs references and ImageMagick) |
 | Encode | 已实现并实测 | GRAY8, RGB24, GRAY16, RGB48; classic TIFF and BigTIFF; little/big endian; strips and tiles; auto/NONE/Deflate/PackBits/LZW/CCITT G3 1D/2D/G4; predictor 1/2; orientation tag; multi-page | `quirewise_tiff_encode_test`; offline ImageMagick/libtiff cross-checks |
 | Animation | 不支持 (N/A) | TIFF carries no frame timing; multi-page still images only | — |
 | Multi-page | 已实现并实测 | Read and write IFD chains in order; page index = 0-based IFD order; cycle and out-of-range handling; no layers/SubIFDs | `quirewise_tiff_test` (`tiff_multipage_24x16.tif`), `quirewise_tiff_encode_test` (`mp-*`), consumer round trip |
@@ -51,7 +51,7 @@ summarise the verified Windows x64 (MinGW gcc 15.2) results.
 | Predictor | 1, 2 (8/16-bit horizontal), 3 (floating-point, 16/32/64) | 1, 2 (LZW/Deflate); predictor 3 write unsupported |
 | Planar config | 1 (chunky) only | 1 only |
 | Orientation | 1–8, normalised to upright on decode | 1–8 tag written; pixels stored as supplied |
-| Alpha | ExtraSamples 1/2 composited over white; 1/2 output channels | No alpha write |
+| Alpha | ExtraSamples=2 → straight RGBA32 (4 channels); ExtraSamples=1 composited over white (1/3 output channels) | No alpha write |
 | Multi-page | IFD chain; 1,000,000-directory cap; cycles rejected | IFD chain in input order; per-page dimensions and pixel format |
 | Limits | width/height ≤ 32768; ≤ 20,000,000 pixels per page | same limits; ≤ 1,000,000 blocks; classic output must fit 32-bit offsets |
 

@@ -47,10 +47,13 @@ if (status == QW_STATUS_OK) {
   would return for metadata-level reasons (strip/tile data errors are only
   detected by `qwtiff_decode_page`).
 * `qwtiff_decode_page(data, size, page, &image)` applies Orientation 1–8 and
-  returns 8-bit GRAY8 (`channels == 1`) or RGB24 (`channels == 3`) pixels. The
-  16/32/64-bit and float inputs are normalised to 0..255; alpha is composited
-  over white (the historical Image behaviour); palette, CMYK and YCbCr are
-  converted to RGB24.
+  returns 8-bit GRAY8 (`channels == 1`), RGB24 (`channels == 3`) or RGBA32
+  (`channels == 4`) pixels. The 16/32/64-bit and float inputs are normalised
+  to 0..255. A page with ExtraSamples=2 (unassociated/straight alpha)
+  decodes to RGBA32: RGB is the stored colour and alpha is the fourth byte
+  verbatim. ExtraSamples=1 (associated alpha) is still composited over white
+  (the historical Image behaviour). Palette, CMYK and YCbCr are converted
+  to RGB24 (RGBA32 when the page has unassociated alpha).
 * `page_index` is zero-based in IFD chain order. An index at or past the page
   count returns `QW_STATUS_ERR_INVALID_ARGUMENT`.
 
