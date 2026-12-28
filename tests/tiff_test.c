@@ -428,6 +428,31 @@ static int test_crafted_reads(void)
     QwTiffImage image;
     QwTiffPageInfo info;
 
+    /* IEEE binary64 must not pass through the packed integer reader. */
+    for (int big = 0; big <= 1; ++big) {
+        RawEntry entries[] = {
+            {256u, 4u, 1u, 3u}, {257u, 4u, 1u, 1u},
+            {258u, 3u, 1u, 64u}, {259u, 3u, 1u, QW_TIFF_COMPRESSION_NONE},
+            {262u, 3u, 1u, QW_TIFF_PHOTOMETRIC_BLACK_IS_ZERO},
+            {273u, 4u, 1u, 0xFFFFFFFFu}, {277u, 3u, 1u, 1u},
+            {278u, 4u, 1u, 1u}, {279u, 4u, 1u, 24u},
+            {339u, 3u, 1u, 3u}
+        };
+        memset(payload, 0, 24u);
+        put32(payload + 8u + (big ? 0u : 4u), 0x3FE00000u, big); /* 0.5 */
+        put32(payload + 16u + (big ? 0u : 4u), 0x3FF00000u, big); /* 1.0 */
+        size = build_tiff(tiff, sizeof(tiff), big, entries,
+                          sizeof(entries) / sizeof(entries[0]), payload, 24u,
+                          NULL, 0u, 0u);
+        CHECK(size > 0u);
+        memset(&image, 0, sizeof(image));
+        CHECK(qwtiff_decode_page(tiff, size, 0u, &image) == QW_STATUS_OK);
+        CHECK(image.format == QW_TIFF_PIXEL_GRAY8 && image.size == 3u);
+        CHECK(image.pixels[0] == 0u && image.pixels[1] == 128u &&
+              image.pixels[2] == 255u);
+        qwtiff_image_free(&image);
+    }
+
     /* 2-bit grayscale: 4x2, values 0,1,2,3 / 3,2,1,0 -> 0,85,170,255. */
     payload[0] = 0x1Bu;
     payload[1] = 0xE4u;
@@ -491,8 +516,8 @@ static int test_crafted_reads(void)
         qwtiff_image_free(&image);
     }
 
-    /* 8-bit gray with unassociated alpha: gray 100, alpha 128 -> 227.
-     * The legacy Image reader adds the white remainder for ExtraSamples=2. */
+    /* 8-bit gray with unassociated (straight) alpha: gray 100, alpha 128 ->
+     * RGBA32 straight [100,100,100,128] (no composite over white). */
     payload[0] = 100u;
     payload[1] = 128u;
     size = make_simple_tiff(tiff, sizeof(tiff), 0, 1u, 1u, 8u, 2u,
@@ -502,8 +527,9 @@ static int test_crafted_reads(void)
     CHECK(size > 0u);
     memset(&image, 0, sizeof(image));
     CHECK(qwtiff_decode_page(tiff, size, 0u, &image) == QW_STATUS_OK);
-    CHECK(image.format == QW_TIFF_PIXEL_GRAY8);
-    CHECK(image.pixels[0] == 227u);
+    CHECK(image.format == QW_TIFF_PIXEL_RGBA32);
+    CHECK(image.pixels[0] == 100u && image.pixels[1] == 100u &&
+          image.pixels[2] == 100u && image.pixels[3] == 128u);
     qwtiff_image_free(&image);
 
     /* 1-bit fill order 2 (LSB first): 0x01 is reversed to 0x80. */

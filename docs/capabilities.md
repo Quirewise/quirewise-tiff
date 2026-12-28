@@ -33,7 +33,7 @@ nothing in that backlog is part of 0.9.0. This document, [README](../README.md),
 |---|---|---|---|
 | Probe | 已实现并实测 | `II*\0`, `MM\0*`, BigTIFF `II+\0`/`MM\0+` with a valid, in-range first IFD; non-TIFF, short and out-of-range headers return false | `quirewise_tiff_test` identity/fixtures/negative cases; `quirewise_tiff_tool probe` |
 | Parse | 已实现并实测 | Classic 32-bit and BigTIFF 64-bit IFD chains; tag types 1–13/16–18; strip/tile tables; predictor, orientation, palette, JPEGTables, ExtraSamples, T4/T6 options; cycle detection; metadata without pixel decode (`qwtiff_page_info`); 1,000,000-directory cap | `quirewise_tiff_test` metadata/chain checks, crafted reads, negative cases; `quirewise_tiff_fuzz_smoke` |
-| Decode | 已实现并实测 | Normalised 8-bit GRAY8/RGB24 output; 1/2/4/8/16/32-bit unsigned and 16/32/64-bit IEEE float input; NONE, PackBits, LZW, Deflate (8 and 32946), CCITT G3 1D/2D, G4, JPEG (6/7 incl. JPEGTables and CMYK+JPEG); grayscale, RGB, palette, CMYK, YCbCr; predictors 1/2/3; fill order 1/2; orientation 1–8; alpha composited over white | `quirewise_tiff_test` (19 corpus + 6 extra fixtures against 25 references), crafted 2-bit/palette/alpha/fill-order/BE16/raw-Deflate cases; offline ImageMagick and libtiff `tiffinfo` cross-checks |
+| Decode | 已实现并实测 | Normalised 8-bit GRAY8/RGB24/RGBA32 output; 1/2/4/8/16/32-bit unsigned and 16/32/64-bit IEEE float input; NONE, PackBits, LZW, Deflate (8 and 32946), CCITT G3 1D/2D, G4, JPEG (6/7 incl. JPEGTables and CMYK+JPEG); grayscale, RGB, palette, CMYK, YCbCr; predictors 1/2/3; fill order 1/2; orientation 1–8; ExtraSamples=2 (unassociated) alpha → straight RGBA32 (alpha verbatim); ExtraSamples=1 (associated) alpha still composited over white to GRAY8/RGB24 | `quirewise_tiff_test` (19 corpus + 6 extra fixtures against 25 references), crafted 2-bit/palette/alpha/fill-order/BE16/raw-Deflate cases; offline ImageMagick and libtiff `tiffinfo` cross-checks |
 | Encode | 已实现并实测 | GRAY8, RGB24, GRAY16, RGB48; classic TIFF and BigTIFF; little/big endian; strips and tiles; auto/NONE/Deflate/PackBits/LZW/CCITT G3 1D/2D/G4; predictor 1/2; orientation tag; single and multi-page | `quirewise_tiff_encode_test` (single-page and multi-page round trips plus error paths); offline ImageMagick/libtiff read-back of generated files |
 | Animation | 不支持 (N/A) | TIFF/BigTIFF is not an animation format: no frame-delay or loop tags are part of the supported subset. Multi-page still images only. | cap review: supported tag set has no frame timing; multipage fixture |
 | Multi-page | 已实现并实测 | Read and write IFD chains in order; page index = 0-based IFD order; per-page dimensions and pixel formats; cycle and out-of-range handling; no layers/SubIFDs | `quirewise_tiff_test` (`tiff_multipage_24x16.tif`, 2 pages); `quirewise_tiff_encode_test` (`mp-*`); installed-package consumer round trip |
@@ -52,7 +52,7 @@ nothing in that backlog is part of 0.9.0. This document, [README](../README.md),
 | Predictor | 1; 2 (8/16-bit horizontal differencing); 3 (floating point, 16/32/64-bit, with LZW/Deflate) | Predictor 2 with bit depths other than 8/16 |
 | Fill order | 1 (MSB to LSB), 2 (LSB to MSB, <8-bit data, not T6) | — |
 | Orientation | 1–8, normalised to upright on decode (5–8 swap width/height) | — |
-| Alpha | ExtraSamples 1/2 composited over white (1 or 3 output channels) | Separate alpha output; more than one extra sample |
+| Alpha | ExtraSamples=2 (unassociated) → straight RGBA32 (4 channels, alpha verbatim, RGB as stored); ExtraSamples=1 (associated) still composited over white (1 or 3 output channels) | Associated alpha straight output; more than one extra sample |
 | Multi-page | All pages of the main IFD chain; 1,000,000-directory cap; cycle detection | SubIFDs/EXIF IFDs are not traversed; no layer semantics |
 | Resource limits | width/height ≤ 32768; ≤ 20,000,000 pixels per page | Exceeding limits returns `RESOURCE_LIMIT`; input buffer is caller-owned |
 
@@ -81,7 +81,7 @@ nothing in that backlog is part of 0.9.0. This document, [README](../README.md),
 | Photometric | Read white/black-is-zero, RGB, palette, CMYK, YCbCr; write black-is-zero and RGB |
 | Predictor | Read 1/2/3; write 1/2 |
 | Orientation | Read 1–8 (upright); write tag 1–8 |
-| Alpha | Read ExtraSamples 1/2 composited over white; no alpha write |
+| Alpha | Read ExtraSamples=2 as straight RGBA32, ExtraSamples=1 composited over white; no alpha write |
 | Multi-page | Read/write IFD chains; no layers, no SubIFD traversal |
 | Limits | width/height ≤ 32768; ≤ 20,000,000 pixels per page; ≤ 1,000,000 pages/blocks; classic write offsets < 2^32 |
 | Colour management | None; ICC profiles are not applied (CMYK uses a fixed formula) |
@@ -128,7 +128,7 @@ files (>4 GiB BigTIFF, >20M pixels, 1M pages/blocks) and concurrency stress.
 | ID | 优先级 | 标准/章节/标签 | 扩展项（未支持/未验） | 当前状态 | 说明与依赖 |
 |---|---|---|---|---|---|
 | X01 | P1 | TIFF 6.0 §13 JPEG（tag 259 = 7 / 6）、JPEGTables (347) | JPEG 写：基线 JPEG 条带/瓦片编码、JPEGTables 生成、CMYK+JPEG 写出、质量参数 | 不支持 | 依赖 `quirewise-jpeg` 编码器并需实现缩短流/表合并与 TIFF 封装；当前只读 |
-| X02 | P1 | TIFF 6.0 tag 338 ExtraSamples / Alpha 约定 | Alpha 写出：GRAY+alpha、RGBA32、Associated/Unassociated 选项 | 不支持 | 当前解码把 alpha 合白；写出接口无 alpha 像素格式 |
+| X02 | P1 | TIFF 6.0 tag 338 ExtraSamples / Alpha 约定 | Alpha 写出：GRAY+alpha、RGBA32、Associated/Unassociated 选项 | 不支持 | 当前 ExtraSamples=2（unassociated）解码为 straight RGBA32；ExtraSamples=1（associated）仍合白；写出接口无 alpha 像素格式 |
 | X03 | P1 | TIFF 6.0 tag 284 PlanarConfiguration = 2 | 分平面（PlanarConfiguration=2）读取，条带/瓦片按平面组织 | 不支持 | 当前只支持 chunky（=1）；需要按平面重排与每平面块表 |
 | X04 | P1 | TIFF 6.0 tags 258/339（BitsPerSample/SampleFormat） | 12 位及更多整数位深读取（12 位、24 位整数、有符号、每通道不同位深） | 不支持 | 当前读 1/2/4/8/16/32 无符号与 16/32/64 浮点，且要求各通道位深一致 |
 | X05 | P1 | API/ABI（`QwTiffImage` 输出契约） | 16 位/浮点输出解码 API：保留原始位深（GRAY16/RGB48/浮点）而不归一化到 8 位 | 不支持 | 当前解码固定输出 8 位（保持历史 Image 行为）；新接口应为加法式 ABI 1 或 ABI 2 |

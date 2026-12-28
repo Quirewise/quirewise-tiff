@@ -466,6 +466,13 @@ QW_TIFF_LOCAL QwStatus tiff_parse_image_info(const QwTiffFile *file,
             return QW_STATUS_ERR_UNSUPPORTED;
         }
         info->extra_sample_type = (uint16_t)value;
+        /* Unassociated (straight) alpha is returned verbatim as RGBA32:
+         * RGB stays the stored colour and the alpha sample is the fourth
+         * byte.  Associated alpha (value 1) keeps the historical
+         * composite-over-white RGB24/GRAY8 path. */
+        if (info->extra_sample_type == 2u) {
+            info->output_channels = 4;
+        }
     }
     if (width > SIZE_MAX / samples || width * samples > SIZE_MAX / bits) {
         return QW_STATUS_ERR_FORMAT;

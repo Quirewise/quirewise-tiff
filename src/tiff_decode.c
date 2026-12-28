@@ -948,7 +948,6 @@ QwStatus qwtiff_decode_page(const uint8_t *data, size_t size,
         const uint8_t *row = raw + (size_t)y * info.source_row_bytes;
         for (uint32_t x = 0u; x < info.width; ++x) {
             size_t sample_base = (size_t)x * info.samples_per_pixel;
-            uint32_t sample[5] = {0u, 0u, 0u, 0u, 0u};
             uint8_t color[3];
             uint8_t alpha = 255u;
             uint32_t dx =
@@ -957,12 +956,6 @@ QwStatus qwtiff_decode_page(const uint8_t *data, size_t size,
                 tiff_orient_y(info.orientation, x, y, info.width, info.height);
             size_t dst = ((size_t)dy * output_width + dx) *
                          (size_t)info.output_channels;
-            uint16_t channel;
-            for (channel = 0u; channel < info.samples_per_pixel; ++channel) {
-                sample[channel] =
-                    tiff_read_sample(row, sample_base + channel,
-                                     info.bits_per_sample, file.big_endian);
-            }
             if (info.extra_sample_type) {
                 alpha = tiff_unit_sample(row, &info, x, info.base_samples,
                                          file.big_endian);
@@ -974,13 +967,23 @@ QwStatus qwtiff_decode_page(const uint8_t *data, size_t size,
                 if (info.photometric == QW_TIFF_PHOTOMETRIC_WHITE_IS_ZERO) {
                     gray = (uint8_t)(255u - gray);
                 }
-                if (info.extra_sample_type) {
+                if (info.extra_sample_type == 1u) {
                     gray = tiff_composite_alpha(gray, alpha,
                                                 info.extra_sample_type);
                 }
-                pixels[dst] = gray;
+                if (info.output_channels == 4) {
+                    pixels[dst] = gray;
+                    pixels[dst + 1u] = gray;
+                    pixels[dst + 2u] = gray;
+                    pixels[dst + 3u] = alpha;
+                } else {
+                    pixels[dst] = gray;
+                }
             } else if (info.photometric == QW_TIFF_PHOTOMETRIC_PALETTE) {
-                size_t index = sample[0];
+                /* Only palette indices require an unscaled integer sample. */
+                size_t index = tiff_read_sample(row, sample_base,
+                                                info.bits_per_sample,
+                                                file.big_endian);
                 if (index >= palette_entries) {
                     rc = QW_STATUS_ERR_FORMAT;
                     goto cleanup;
@@ -988,7 +991,7 @@ QwStatus qwtiff_decode_page(const uint8_t *data, size_t size,
                 color[0] = palette[index * 3u];
                 color[1] = palette[index * 3u + 1u];
                 color[2] = palette[index * 3u + 2u];
-                if (info.extra_sample_type) {
+                if (info.extra_sample_type == 1u) {
                     color[0] = tiff_composite_alpha(
                         color[0], alpha, info.extra_sample_type);
                     color[1] = tiff_composite_alpha(
@@ -997,6 +1000,7 @@ QwStatus qwtiff_decode_page(const uint8_t *data, size_t size,
                         color[2], alpha, info.extra_sample_type);
                 }
                 memcpy(pixels + dst, color, 3u);
+                if (info.output_channels == 4) pixels[dst + 3u] = alpha;
             } else if (info.photometric == QW_TIFF_PHOTOMETRIC_YCBCR) {
                 double luma = tiff_read_unit(row, sample_base, &info,
                                              file.big_endian);
@@ -1019,6 +1023,7 @@ QwStatus qwtiff_decode_page(const uint8_t *data, size_t size,
                 color[1] = (uint8_t)(green * 255.0 + 0.5);
                 color[2] = (uint8_t)(blue * 255.0 + 0.5);
                 memcpy(pixels + dst, color, 3u);
+                if (info.output_channels == 4) pixels[dst + 3u] = alpha;
             } else if (info.photometric == QW_TIFF_PHOTOMETRIC_SEPARATED) {
                 uint8_t cyan =
                     tiff_unit_sample(row, &info, x, 0, file.big_endian);
@@ -1033,7 +1038,7 @@ QwStatus qwtiff_decode_page(const uint8_t *data, size_t size,
                     (uint8_t)(((255u - magenta) * (255u - black)) / 255u);
                 color[2] =
                     (uint8_t)(((255u - yellow) * (255u - black)) / 255u);
-                if (info.extra_sample_type) {
+                if (info.extra_sample_type == 1u) {
                     color[0] = tiff_composite_alpha(
                         color[0], alpha, info.extra_sample_type);
                     color[1] = tiff_composite_alpha(
@@ -1042,6 +1047,7 @@ QwStatus qwtiff_decode_page(const uint8_t *data, size_t size,
                         color[2], alpha, info.extra_sample_type);
                 }
                 memcpy(pixels + dst, color, 3u);
+                if (info.output_channels == 4) pixels[dst + 3u] = alpha;
             } else {
                 color[0] =
                     tiff_unit_sample(row, &info, x, 0, file.big_endian);
@@ -1049,7 +1055,7 @@ QwStatus qwtiff_decode_page(const uint8_t *data, size_t size,
                     tiff_unit_sample(row, &info, x, 1, file.big_endian);
                 color[2] =
                     tiff_unit_sample(row, &info, x, 2, file.big_endian);
-                if (info.extra_sample_type) {
+                if (info.extra_sample_type == 1u) {
                     color[0] = tiff_composite_alpha(
                         color[0], alpha, info.extra_sample_type);
                     color[1] = tiff_composite_alpha(
@@ -1058,6 +1064,7 @@ QwStatus qwtiff_decode_page(const uint8_t *data, size_t size,
                         color[2], alpha, info.extra_sample_type);
                 }
                 memcpy(pixels + dst, color, 3u);
+                if (info.output_channels == 4) pixels[dst + 3u] = alpha;
             }
         }
     }
@@ -1065,7 +1072,8 @@ QwStatus qwtiff_decode_page(const uint8_t *data, size_t size,
     out->size = info.output_size;
     out->channels = (uint32_t)info.output_channels;
     out->format = info.output_channels == 1 ? QW_TIFF_PIXEL_GRAY8
-                                            : QW_TIFF_PIXEL_RGB24;
+                    : info.output_channels == 4 ? QW_TIFF_PIXEL_RGBA32
+                                                : QW_TIFF_PIXEL_RGB24;
     out->width = output_width;
     out->height = output_height;
     out->orientation = info.orientation;
