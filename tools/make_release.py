@@ -57,7 +57,7 @@ import zipfile
 import zlib
 
 PACKAGE = "quirewise-tiff"
-VERSION = "0.9.0"
+VERSION = "0.10.1"
 DEPENDENCIES = ["quirewise-types", "quirewise-ccitt", "quirewise-deflate",
                 "quirewise-jpeg"]
 LICENSES = {

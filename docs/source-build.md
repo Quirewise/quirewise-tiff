@@ -6,7 +6,7 @@ from the committed repository plus the pinned source trees of the four declared
 dependencies:
 
 ```
-quirewise-tiff-0.9.0/
+quirewise-tiff-0.10.1/
   CMakeLists.txt  include/  src/  tests/  tools/  examples/  docs/  cmake/
   .github/  .gitattributes  .gitignore  LICENSE  README.md  CHANGELOG.md
   SECURITY.md  DEPENDENCIES.md  dependencies.json
@@ -33,8 +33,8 @@ This yields the full 17-test CTest run (4 TIFF tests plus the dependency
 packages' tests):
 
 ```sh
-tar -xzf quirewise-tiff-0.9.0-src.tar.gz
-cd quirewise-tiff-0.9.0
+tar -xzf quirewise-tiff-0.10.1-src.tar.gz
+cd quirewise-tiff-0.10.1
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
   -DQUIREWISE_TYPES_SOURCE_DIR="$PWD/deps/quirewise-types" \
   -DQUIREWISE_CCITT_SOURCE_DIR="$PWD/deps/quirewise-ccitt" \
@@ -65,10 +65,10 @@ install-prefix layouts (`include/`, `lib/`, `bin/`, `lib/cmake/`, `docs/`,
 at the extracted directory:
 
 ```sh
-unzip quirewise-tiff-0.9.0-win-x64-static.zip
-cmake -S quirewise-tiff-0.9.0-win-x64-static/examples \
+unzip quirewise-tiff-0.10.1-win-x64-static.zip
+cmake -S quirewise-tiff-0.10.1-win-x64-static/examples \
   -B consumer-build -G Ninja -DCMAKE_BUILD_TYPE=Release \
-  -DCMAKE_PREFIX_PATH="$PWD/quirewise-tiff-0.9.0-win-x64-static"
+  -DCMAKE_PREFIX_PATH="$PWD/quirewise-tiff-0.10.1-win-x64-static"
 cmake --build consumer-build
 ./consumer-build/qwtiff_consumer input.tif roundtrip.tif
 ```
@@ -83,9 +83,9 @@ multi-page TIFF and verifies the round trip.
 ```sh
 python tools/make_release.py verify --dist dist
 python tools/make_release.py verify-bundle \
-  --archive dist/quirewise-tiff-0.9.0-src.tar.gz
+  --archive dist/quirewise-tiff-0.10.1-src.tar.gz
 python tools/make_release.py verify-bundle \
-  --archive dist/quirewise-tiff-0.9.0-win-x64-static.zip
+  --archive dist/quirewise-tiff-0.10.1-win-x64-static.zip
 ```
 
 `verify` checks the outer `SHA256SUMS` against every archive in the directory
@@ -106,7 +106,7 @@ configurations):
 
 ```sh
 python tools/make_release.py build-all --repo . --deps-root <libraries> \
-  --version 0.9.0 --platform win-x64 --work release-work --out dist
+  --version 0.10.1 --platform win-x64 --work release-work --out dist
 ```
 
 The resulting `*-src.tar.gz`, `*-src.zip`, `*-static.zip` and `*-shared.zip`

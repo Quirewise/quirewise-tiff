@@ -164,8 +164,8 @@ static int tiff_unpack_deflate(const uint8_t *source, size_t source_size,
 }
 
 static int tiff_decode_jpeg_strip(const uint8_t *source, size_t source_size,
-                                  const QwTiffFile *file,
-                                  const QwTiffField *tables, uint32_t width,
+                                  const uint8_t *table_data,
+                                  size_t table_size, uint32_t width,
                                   uint32_t rows, int channels,
                                   uint8_t *destination,
                                   size_t destination_size)
@@ -184,26 +184,13 @@ static int tiff_decode_jpeg_strip(const uint8_t *source, size_t source_size,
     output_stride = (size_t)width * (size_t)channels;
     if (rows && output_stride > SIZE_MAX / rows) return 0;
     if (output_stride * rows != destination_size) return 0;
-    if (!(source[0] == 0xffu && source[1] == 0xd8u) ||
-        (tables && tables->count)) {
-        const uint8_t *table_data = NULL;
-        size_t table_size = 0u;
+    if (!(source[0] == 0xffu && source[1] == 0xd8u) || table_size) {
         size_t prefix_start = 0u;
         size_t prefix_end = 0u;
         size_t strip_start = 0u;
         size_t strip_end = source_size;
         size_t capacity;
         size_t cursor = 0u;
-        if (tables &&
-            (tables->count > SIZE_MAX || tables->type != 7u ||
-             (tables->count > 0u &&
-              !tiff_range_ok(file, tables->value_offset, tables->count)))) {
-            return 0;
-        }
-        if (tables && tables->count) {
-            table_data = file->data + tables->value_offset;
-            table_size = (size_t)tables->count;
-        }
         if (table_size >= 2u && table_data[0] == 0xffu &&
             table_data[1] == 0xd8u) {
             prefix_start = 2u;
@@ -342,28 +329,35 @@ static int tiff_apply_fp_predictor(uint8_t *destination, size_t row_bytes,
     return 1;
 }
 
-static QwStatus tiff_decode_block(const QwTiffFile *file,
-                                  const QwTiffImageInfo *info,
-                                  const QwTiffField *offsets,
-                                  const QwTiffField *byte_counts,
-                                  uint64_t block_index, uint32_t rows,
-                                  size_t row_bytes, uint32_t width,
-                                  uint8_t *destination,
-                                  size_t destination_size)
+static void tiff_scratch_max(QwTiffScratchStats *scratch, size_t bytes)
 {
-    uint64_t source_offset;
-    uint64_t source_size_value;
-    const uint8_t *source;
-    size_t source_size;
-    size_t expected_size;
-    if (!tiff_field_item(file, offsets, block_index, &source_offset) ||
-        !tiff_field_item(file, byte_counts, block_index, &source_size_value) ||
-        source_offset > SIZE_MAX || source_size_value > SIZE_MAX ||
-        !tiff_range_ok(file, source_offset, source_size_value)) {
-        return QW_STATUS_ERR_FORMAT;
+    if (scratch && (uint64_t)bytes > scratch->peak_bytes) {
+        scratch->peak_bytes = (uint64_t)bytes;
     }
-    source = file->data + (size_t)source_offset;
-    source_size = (size_t)source_size_value;
+}
+
+/*
+ * Decompresses one strip/tile payload into the caller's block buffer and
+ * applies fill order and predictors. Shared by the whole-buffer decoder and
+ * the positional streaming reader. scratch (optional) reports the peak
+ * transient buffer allocated inside this call; JPEG bitstream decoding also
+ * allocates inside quirewise-jpeg, which is not observable here and is
+ * flagged through codec_internal_unknown.
+ */
+QW_TIFF_LOCAL QwStatus tiff_decode_block_buffer(
+    const uint8_t *source, size_t source_size, const uint8_t *tables,
+    size_t tables_size, const QwTiffImageInfo *info, int big_endian,
+    uint32_t width, uint32_t rows, size_t row_bytes, uint8_t *destination,
+    size_t destination_size, QwTiffScratchStats *scratch)
+{
+    size_t expected_size;
+    if (scratch) {
+        scratch->peak_bytes = 0u;
+        scratch->codec_internal_unknown = 0;
+    }
+    if (!info || !destination || (!source && source_size)) {
+        return QW_STATUS_ERR_INVALID_ARGUMENT;
+    }
     if (rows && row_bytes > SIZE_MAX / rows) return QW_STATUS_ERR_FORMAT;
     expected_size = row_bytes * rows;
     if (expected_size != destination_size) return QW_STATUS_ERR_FORMAT;
@@ -396,6 +390,7 @@ static QwStatus tiff_decode_block(const QwTiffFile *file,
         if (bits_size != expected_size) return QW_STATUS_ERR_FORMAT;
         bits = (uint8_t *)malloc(bits_size ? bits_size : 1u);
         if (!bits) return QW_STATUS_ERR_OUT_OF_MEMORY;
+        tiff_scratch_max(scratch, bits_size ? bits_size : 1u);
         if (info->compression == QW_TIFF_COMPRESSION_CCITT_G4) {
             decoded = qwccitt_g4_decode(source, source_size, width, rows, bits,
                                         bits_size);
@@ -422,14 +417,23 @@ static QwStatus tiff_decode_block(const QwTiffFile *file,
                info->compression == QW_TIFF_COMPRESSION_JPEG_OLD) {
         size_t channels =
             info->output_photometric == QW_TIFF_PHOTOMETRIC_RGB ? 3u : 1u;
+        if (scratch) {
+            scratch->codec_internal_unknown = 1;
+            /* The join buffer created when tables are present or the strip is
+             * not a standalone JPEG stream. quirewise-jpeg's own allocations
+             * (coefficients, component planes, output image) are not visible
+             * from this package. */
+            tiff_scratch_max(scratch, tables_size + source_size + 4u);
+        }
         if (info->bits_per_sample != 8u ||
             info->samples_per_pixel != channels ||
-            !tiff_decode_jpeg_strip(source, source_size, file,
-                                    info->jpeg_tables, width, rows,
-                                    (int)channels, destination,
+            !tiff_decode_jpeg_strip(source, source_size, tables, tables_size,
+                                    width, rows, (int)channels, destination,
                                     expected_size)) {
             return QW_STATUS_ERR_DECODE;
         }
+    } else {
+        return QW_STATUS_ERR_UNSUPPORTED;
     }
     if (info->fill_order == 2u && info->bits_per_sample < 8u &&
         info->compression != QW_TIFF_COMPRESSION_CCITT_G4) {
@@ -439,10 +443,11 @@ static QwStatus tiff_decode_block(const QwTiffFile *file,
         }
     }
     if (info->predictor == 3u) {
+        tiff_scratch_max(scratch, row_bytes);
         if (!tiff_apply_fp_predictor(destination, row_bytes, rows,
                                      info->samples_per_pixel,
                                      (size_t)info->bits_per_sample / 8u,
-                                     file->big_endian)) {
+                                     big_endian)) {
             return QW_STATUS_ERR_DECODE;
         }
     }
@@ -464,14 +469,13 @@ static QwStatus tiff_decode_block(const QwTiffFile *file,
                     size_t pos = sample * 2u;
                     size_t previous =
                         (sample - info->samples_per_pixel) * 2u;
-                    QwTiffFile row_file = {row, row_bytes, 0u, 0,
-                                           file->big_endian};
+                    QwTiffFile row_file = {row, row_bytes, 0u, 0, big_endian};
                     uint16_t current_value = (uint16_t)tiff_read_uint(
                         &row_file, pos, 2u);
                     uint16_t previous_value = (uint16_t)tiff_read_uint(
                         &row_file, previous, 2u);
                     uint16_t sum = (uint16_t)(current_value + previous_value);
-                    if (file->big_endian) {
+                    if (big_endian) {
                         row[pos] = (uint8_t)(sum >> 8);
                         row[pos + 1u] = (uint8_t)sum;
                     } else {
@@ -483,6 +487,43 @@ static QwStatus tiff_decode_block(const QwTiffFile *file,
         }
     }
     return QW_STATUS_OK;
+}
+
+static QwStatus tiff_decode_block(const QwTiffFile *file,
+                                  const QwTiffImageInfo *info,
+                                  const QwTiffField *offsets,
+                                  const QwTiffField *byte_counts,
+                                  uint64_t block_index, uint32_t rows,
+                                  size_t row_bytes, uint32_t width,
+                                  uint8_t *destination,
+                                  size_t destination_size)
+{
+    uint64_t source_offset;
+    uint64_t source_size_value;
+    const uint8_t *tables = NULL;
+    size_t tables_size = 0u;
+    if (!tiff_field_item(file, offsets, block_index, &source_offset) ||
+        !tiff_field_item(file, byte_counts, block_index, &source_size_value) ||
+        source_offset > SIZE_MAX || source_size_value > SIZE_MAX ||
+        !tiff_range_ok(file, source_offset, source_size_value)) {
+        return QW_STATUS_ERR_FORMAT;
+    }
+    if ((info->compression == QW_TIFF_COMPRESSION_JPEG ||
+         info->compression == QW_TIFF_COMPRESSION_JPEG_OLD) &&
+        info->jpeg_tables && info->jpeg_tables->count) {
+        if (info->jpeg_tables->count > SIZE_MAX ||
+            info->jpeg_tables->type != 7u ||
+            !tiff_range_ok(file, info->jpeg_tables->value_offset,
+                           info->jpeg_tables->count)) {
+            return QW_STATUS_ERR_DECODE;
+        }
+        tables = file->data + (size_t)info->jpeg_tables->value_offset;
+        tables_size = (size_t)info->jpeg_tables->count;
+    }
+    return tiff_decode_block_buffer(
+        file->data + (size_t)source_offset, (size_t)source_size_value, tables,
+        tables_size, info, file->big_endian, width, rows, row_bytes,
+        destination, destination_size, NULL);
 }
 
 static QwStatus tiff_decode_strip(const QwTiffFile *file,
@@ -689,17 +730,93 @@ static uint32_t tiff_orient_y(uint16_t orientation, uint32_t x, uint32_t y,
     }
 }
 
-static uint8_t tiff_composite_alpha(uint8_t color, uint8_t alpha,
-                                    uint16_t extra_sample_type)
+/* ExtraSamples=1 de-premultiplication: the stored colour is premultiplied by
+ * alpha. a8==0 carries no recoverable colour (-> 0); otherwise the straight
+ * value is round-half-up(c8*255/a8), clamped to 255. Kept identical in the
+ * whole-page decoder and the streaming reader. */
+static uint8_t tiff_depremultiply(uint8_t color, uint8_t alpha)
 {
-    uint32_t result;
-    if (extra_sample_type == 2u) {
-        result = (uint32_t)color + (255u - alpha);
-    } else {
-        result =
-            ((uint32_t)color * alpha + 255u * (255u - alpha) + 127u) / 255u;
+    uint32_t value;
+    if (alpha == 0u) return 0u;
+    value = ((uint32_t)2u * (uint32_t)color * 255u + (uint32_t)alpha) /
+            ((uint32_t)2u * (uint32_t)alpha);
+    return (uint8_t)(value > 255u ? 255u : value);
+}
+
+QW_TIFF_LOCAL int tiff_pixel_rgba(const QwTiffPixelEnv *env,
+                                  const uint8_t *row, uint32_t x,
+                                  uint8_t rgba[4])
+{
+    const QwTiffImageInfo *info = env->info;
+    size_t sample_base = (size_t)x * info->samples_per_pixel;
+    uint8_t color[3] = {0u, 0u, 0u};
+    uint8_t alpha = 255u;
+    if (info->extra_sample_type) {
+        alpha = tiff_unit_sample(row, info, x, info->base_samples,
+                                 env->big_endian);
     }
-    return (uint8_t)(result > 255u ? 255u : result);
+    if (info->photometric == QW_TIFF_PHOTOMETRIC_WHITE_IS_ZERO ||
+        info->photometric == QW_TIFF_PHOTOMETRIC_BLACK_IS_ZERO) {
+        uint8_t gray =
+            tiff_unit_sample(row, info, x, 0u, env->big_endian);
+        if (info->photometric == QW_TIFF_PHOTOMETRIC_WHITE_IS_ZERO) {
+            gray = (uint8_t)(255u - gray);
+        }
+        color[0] = gray;
+        color[1] = gray;
+        color[2] = gray;
+    } else if (info->photometric == QW_TIFF_PHOTOMETRIC_PALETTE) {
+        /* Only palette indices require an unscaled integer sample. */
+        size_t index = tiff_read_sample(row, sample_base,
+                                        info->bits_per_sample,
+                                        env->big_endian);
+        if (!env->palette || index >= env->palette_entries) return 0;
+        color[0] = env->palette[index * 3u];
+        color[1] = env->palette[index * 3u + 1u];
+        color[2] = env->palette[index * 3u + 2u];
+    } else if (info->photometric == QW_TIFF_PHOTOMETRIC_YCBCR) {
+        double luma = tiff_read_unit(row, sample_base, info, env->big_endian);
+        double cb = tiff_read_unit(row, sample_base + 1u, info,
+                                   env->big_endian) -
+                    0.5;
+        double cr = tiff_read_unit(row, sample_base + 2u, info,
+                                   env->big_endian) -
+                    0.5;
+        double red = luma + 1.402 * cr;
+        double green = luma - 0.344136 * cb - 0.714136 * cr;
+        double blue = luma + 1.772 * cb;
+        if (red < 0.0) red = 0.0;
+        if (red > 1.0) red = 1.0;
+        if (green < 0.0) green = 0.0;
+        if (green > 1.0) green = 1.0;
+        if (blue < 0.0) blue = 0.0;
+        if (blue > 1.0) blue = 1.0;
+        color[0] = (uint8_t)(red * 255.0 + 0.5);
+        color[1] = (uint8_t)(green * 255.0 + 0.5);
+        color[2] = (uint8_t)(blue * 255.0 + 0.5);
+    } else if (info->photometric == QW_TIFF_PHOTOMETRIC_SEPARATED) {
+        uint8_t cyan = tiff_unit_sample(row, info, x, 0u, env->big_endian);
+        uint8_t magenta = tiff_unit_sample(row, info, x, 1u, env->big_endian);
+        uint8_t yellow = tiff_unit_sample(row, info, x, 2u, env->big_endian);
+        uint8_t black = tiff_unit_sample(row, info, x, 3u, env->big_endian);
+        color[0] = (uint8_t)(((255u - cyan) * (255u - black)) / 255u);
+        color[1] = (uint8_t)(((255u - magenta) * (255u - black)) / 255u);
+        color[2] = (uint8_t)(((255u - yellow) * (255u - black)) / 255u);
+    } else {
+        color[0] = tiff_unit_sample(row, info, x, 0u, env->big_endian);
+        color[1] = tiff_unit_sample(row, info, x, 1u, env->big_endian);
+        color[2] = tiff_unit_sample(row, info, x, 2u, env->big_endian);
+    }
+    if (info->extra_sample_type == 1u) {
+        color[0] = tiff_depremultiply(color[0], alpha);
+        color[1] = tiff_depremultiply(color[1], alpha);
+        color[2] = tiff_depremultiply(color[2], alpha);
+    }
+    rgba[0] = color[0];
+    rgba[1] = color[1];
+    rgba[2] = color[2];
+    rgba[3] = alpha;
+    return 1;
 }
 
 static QwStatus tiff_decode_cmyk_jpeg(const QwTiffFile *file,
@@ -713,9 +830,21 @@ static QwStatus tiff_decode_cmyk_jpeg(const QwTiffFile *file,
     uint32_t output_height;
     size_t strip_index;
     size_t output_size;
+    const uint8_t *tables = NULL;
+    size_t tables_size = 0u;
 
     if (!info->strip_offsets || !info->strip_byte_counts) {
         return QW_STATUS_ERR_FORMAT;
+    }
+    if (info->jpeg_tables && info->jpeg_tables->count) {
+        if (info->jpeg_tables->count > SIZE_MAX ||
+            info->jpeg_tables->type != 7u ||
+            !tiff_range_ok(file, info->jpeg_tables->value_offset,
+                           info->jpeg_tables->count)) {
+            return QW_STATUS_ERR_FORMAT;
+        }
+        tables = file->data + (size_t)info->jpeg_tables->value_offset;
+        tables_size = (size_t)info->jpeg_tables->count;
     }
     strip_count = ((size_t)info->height - 1u) / info->rows_per_strip + 1u;
     if (info->strip_offsets->count < strip_count ||
@@ -756,7 +885,7 @@ static QwStatus tiff_decode_cmyk_jpeg(const QwTiffFile *file,
         }
         strip_size = (size_t)info->width * rows * 3u;
         if (!tiff_decode_jpeg_strip(file->data + (size_t)offset,
-                                    (size_t)length, file, info->jpeg_tables,
+                                    (size_t)length, tables, tables_size,
                                     info->width, rows, 3, strip_rgb,
                                     strip_size)) {
             free(pixels);
@@ -944,127 +1073,31 @@ QwStatus qwtiff_decode_page(const uint8_t *data, size_t size,
         rc = QW_STATUS_ERR_OUT_OF_MEMORY;
         goto cleanup;
     }
-    for (uint32_t y = 0u; y < info.height; ++y) {
-        const uint8_t *row = raw + (size_t)y * info.source_row_bytes;
-        for (uint32_t x = 0u; x < info.width; ++x) {
-            size_t sample_base = (size_t)x * info.samples_per_pixel;
-            uint8_t color[3];
-            uint8_t alpha = 255u;
-            uint32_t dx =
-                tiff_orient_x(info.orientation, x, y, info.width, info.height);
-            uint32_t dy =
-                tiff_orient_y(info.orientation, x, y, info.width, info.height);
-            size_t dst = ((size_t)dy * output_width + dx) *
-                         (size_t)info.output_channels;
-            if (info.extra_sample_type) {
-                alpha = tiff_unit_sample(row, &info, x, info.base_samples,
-                                         file.big_endian);
-            }
-            if (info.photometric == QW_TIFF_PHOTOMETRIC_WHITE_IS_ZERO ||
-                info.photometric == QW_TIFF_PHOTOMETRIC_BLACK_IS_ZERO) {
-                uint8_t gray = tiff_unit_sample(row, &info, x, 0,
-                                                file.big_endian);
-                if (info.photometric == QW_TIFF_PHOTOMETRIC_WHITE_IS_ZERO) {
-                    gray = (uint8_t)(255u - gray);
-                }
-                if (info.extra_sample_type == 1u) {
-                    gray = tiff_composite_alpha(gray, alpha,
-                                                info.extra_sample_type);
-                }
-                if (info.output_channels == 4) {
-                    pixels[dst] = gray;
-                    pixels[dst + 1u] = gray;
-                    pixels[dst + 2u] = gray;
-                    pixels[dst + 3u] = alpha;
-                } else {
-                    pixels[dst] = gray;
-                }
-            } else if (info.photometric == QW_TIFF_PHOTOMETRIC_PALETTE) {
-                /* Only palette indices require an unscaled integer sample. */
-                size_t index = tiff_read_sample(row, sample_base,
-                                                info.bits_per_sample,
-                                                file.big_endian);
-                if (index >= palette_entries) {
+    {
+        QwTiffPixelEnv env;
+        env.info = &info;
+        env.big_endian = file.big_endian;
+        env.palette = palette;
+        env.palette_entries = palette_entries;
+        for (uint32_t y = 0u; y < info.height; ++y) {
+            const uint8_t *row = raw + (size_t)y * info.source_row_bytes;
+            for (uint32_t x = 0u; x < info.width; ++x) {
+                uint8_t rgba[4];
+                uint32_t dx = tiff_orient_x(info.orientation, x, y,
+                                            info.width, info.height);
+                uint32_t dy = tiff_orient_y(info.orientation, x, y,
+                                            info.width, info.height);
+                size_t dst = ((size_t)dy * output_width + dx) *
+                             (size_t)info.output_channels;
+                if (!tiff_pixel_rgba(&env, row, x, rgba)) {
                     rc = QW_STATUS_ERR_FORMAT;
                     goto cleanup;
                 }
-                color[0] = palette[index * 3u];
-                color[1] = palette[index * 3u + 1u];
-                color[2] = palette[index * 3u + 2u];
-                if (info.extra_sample_type == 1u) {
-                    color[0] = tiff_composite_alpha(
-                        color[0], alpha, info.extra_sample_type);
-                    color[1] = tiff_composite_alpha(
-                        color[1], alpha, info.extra_sample_type);
-                    color[2] = tiff_composite_alpha(
-                        color[2], alpha, info.extra_sample_type);
+                if (info.output_channels == 1) {
+                    pixels[dst] = rgba[0];
+                } else {
+                    memcpy(pixels + dst, rgba, (size_t)info.output_channels);
                 }
-                memcpy(pixels + dst, color, 3u);
-                if (info.output_channels == 4) pixels[dst + 3u] = alpha;
-            } else if (info.photometric == QW_TIFF_PHOTOMETRIC_YCBCR) {
-                double luma = tiff_read_unit(row, sample_base, &info,
-                                             file.big_endian);
-                double cb = tiff_read_unit(row, sample_base + 1u, &info,
-                                           file.big_endian) -
-                            0.5;
-                double cr = tiff_read_unit(row, sample_base + 2u, &info,
-                                           file.big_endian) -
-                            0.5;
-                double red = luma + 1.402 * cr;
-                double green = luma - 0.344136 * cb - 0.714136 * cr;
-                double blue = luma + 1.772 * cb;
-                if (red < 0.0) red = 0.0;
-                if (red > 1.0) red = 1.0;
-                if (green < 0.0) green = 0.0;
-                if (green > 1.0) green = 1.0;
-                if (blue < 0.0) blue = 0.0;
-                if (blue > 1.0) blue = 1.0;
-                color[0] = (uint8_t)(red * 255.0 + 0.5);
-                color[1] = (uint8_t)(green * 255.0 + 0.5);
-                color[2] = (uint8_t)(blue * 255.0 + 0.5);
-                memcpy(pixels + dst, color, 3u);
-                if (info.output_channels == 4) pixels[dst + 3u] = alpha;
-            } else if (info.photometric == QW_TIFF_PHOTOMETRIC_SEPARATED) {
-                uint8_t cyan =
-                    tiff_unit_sample(row, &info, x, 0, file.big_endian);
-                uint8_t magenta =
-                    tiff_unit_sample(row, &info, x, 1, file.big_endian);
-                uint8_t yellow =
-                    tiff_unit_sample(row, &info, x, 2, file.big_endian);
-                uint8_t black =
-                    tiff_unit_sample(row, &info, x, 3, file.big_endian);
-                color[0] = (uint8_t)(((255u - cyan) * (255u - black)) / 255u);
-                color[1] =
-                    (uint8_t)(((255u - magenta) * (255u - black)) / 255u);
-                color[2] =
-                    (uint8_t)(((255u - yellow) * (255u - black)) / 255u);
-                if (info.extra_sample_type == 1u) {
-                    color[0] = tiff_composite_alpha(
-                        color[0], alpha, info.extra_sample_type);
-                    color[1] = tiff_composite_alpha(
-                        color[1], alpha, info.extra_sample_type);
-                    color[2] = tiff_composite_alpha(
-                        color[2], alpha, info.extra_sample_type);
-                }
-                memcpy(pixels + dst, color, 3u);
-                if (info.output_channels == 4) pixels[dst + 3u] = alpha;
-            } else {
-                color[0] =
-                    tiff_unit_sample(row, &info, x, 0, file.big_endian);
-                color[1] =
-                    tiff_unit_sample(row, &info, x, 1, file.big_endian);
-                color[2] =
-                    tiff_unit_sample(row, &info, x, 2, file.big_endian);
-                if (info.extra_sample_type == 1u) {
-                    color[0] = tiff_composite_alpha(
-                        color[0], alpha, info.extra_sample_type);
-                    color[1] = tiff_composite_alpha(
-                        color[1], alpha, info.extra_sample_type);
-                    color[2] = tiff_composite_alpha(
-                        color[2], alpha, info.extra_sample_type);
-                }
-                memcpy(pixels + dst, color, 3u);
-                if (info.output_channels == 4) pixels[dst + 3u] = alpha;
             }
         }
     }

@@ -29,7 +29,7 @@ def main():
 
     # version / abi
     r = run([tool, "version"])
-    check(r.returncode == 0 and "0.9.0" in r.stdout and "abi 1" in r.stdout,
+    check(r.returncode == 0 and "0.10.1" in r.stdout and "abi 1" in r.stdout,
           "version output: " + r.stdout.strip())
 
     # probe

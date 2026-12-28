@@ -140,7 +140,7 @@ static int test_identity(void)
     CHECK(qwtiff_abi_version() == QUIREWISE_TIFF_ABI_VERSION);
     CHECK(qwtiff_abi_version() == 1u);
     CHECK(qwtiff_version_string() != NULL);
-    CHECK(strcmp(qwtiff_version_string(), "0.9.0") == 0);
+    CHECK(strcmp(qwtiff_version_string(), "0.10.1") == 0);
     CHECK(qwtiff_probe("", 0) == 0);
     CHECK(qwtiff_probe(NULL, 10) == 0);
     return 0;
