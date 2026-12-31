@@ -3,6 +3,30 @@
 All notable changes to this project are documented here. The format follows
 Keep a Changelog and the project adheres to Semantic Versioning.
 
+## [Unreleased]
+
+### Added
+
+- Opt-in `QW_TIFF_STREAM_FLAG_STORED_ORIENTATION` in
+  `QwTiffStreamOptions.flags`.  With flags=0 the existing Orientation 2..8
+  refusal is unchanged (`UNSUPPORTED`, fallback ORIENTATION, including the
+  probe and both stateless/session decode paths).  With the flag set,
+  otherwise-supported Orientation 2..8 pages report `stream_supported=1` /
+  fallback NONE and are decoded in stored coordinates; stored pixels are
+  returned unrotated, `width`/`height` stay stored, `output_width`/
+  `output_height`/`orientation` stay as probed, and `orientation_applied`
+  remains 0.  The caller maps display windows and applies orientation.
+  ABI remains 1; no function signature or structure layout changed and no
+  exported symbol was added.
+- Opt-in `QW_TIFF_STREAM_FLAG_DISPLAY_RATIONAL` for `sampling=2` on oriented
+  pages (used with `QW_TIFF_STREAM_FLAG_STORED_ORIENTATION`).  On stored axes
+  reversed by the page orientation (x: 2,3,7,8; y: 3,4,6,7) the rational
+  source index uses `floor(((2*v+1)*L - 1)/(2*D))`, matching display-space
+  nearest ties after the caller applies the tile orientation.  Direct axes,
+  orientations 1/5, sampling 0/1, flags=0 and stored-orientation-only behavior
+  are unchanged; the flag alone does not allow oriented pages.  No ABI,
+  structure layout or export change.
+
 ## [0.10.1] - 2026-12-28
 
 ### Fixed

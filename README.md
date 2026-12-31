@@ -34,7 +34,7 @@ summarise the verified Windows x64 (MinGW gcc 15.2) results.
 | Probe | 已实现并实测 | `II*\0`, `MM\0*`, BigTIFF `II+\0`/`MM\0+` with valid first IFD; non-TIFF, short and out-of-range headers return false | `quirewise_tiff_test` (25 fixtures + malformed), `quirewise_tiff_tool` |
 | Parse | 已实现并实测 | IFD chains (classic 32-bit, BigTIFF 64-bit), tags, strips/tiles tables, predictor, orientation, palette, JPEGTables, ExtraSamples, T4/T6 options; cycle detection; per-page metadata without pixel decode | `quirewise_tiff_test` fixtures + crafted, `quirewise_tiff_fuzz_smoke` |
 | Decode | 已实现并实测 | Normalises to 8-bit GRAY8/RGB24/RGBA32; 1/2/4/8/16/32-bit unsigned and 16/32/64-bit IEEE float; NONE, PackBits, LZW, Deflate, CCITT G3 1D/2D, G4, JPEG; grayscale, RGB, palette, CMYK, YCbCr; predictors 1/2/3; fill order 1/2; orientation 1–8; ExtraSamples=2 unassociated alpha → straight RGBA32 (verbatim); ExtraSamples=1 associated alpha → straight RGBA32 via de-premultiplication | `quirewise_tiff_test` (19 corpus + extras vs references and ImageMagick) |
-| Positional streaming (M7) | 已实现并实测 (Windows x64) | `read_at`-only opening/pixel reads: on-demand IFD chain, strips and tiles, NONE/PackBits/LZW/Deflate/CCITT G3/G4/JPEG, BigTIFF 64-bit offsets (>4 GiB and crossing blocks), arbitrary stored-coordinate windows, nearest and rational whole-page sampling, tight straight RGBA8, ExtraSamples=1/2, budgets, cancellation, per-call stats, optional bounded block-descriptor session; orientation 2..8 refused for caller fallback | `quirewise_tiff_stream_test`; corpus crops/fit references (D) incl. 32768x32768 1 GiB-pixel BigTIFF and real >4 GiB file |
+| Positional streaming (M7) | 已实现并实测 (Windows x64) | `read_at`-only opening/pixel reads: on-demand IFD chain, strips and tiles, NONE/PackBits/LZW/Deflate/CCITT G3/G4/JPEG, BigTIFF 64-bit offsets (>4 GiB and crossing blocks), arbitrary stored-coordinate windows, nearest and rational whole-page sampling, tight straight RGBA8, ExtraSamples=1/2, budgets, cancellation, per-call stats, optional bounded block-descriptor session; orientation 2..8 refused by default for caller fallback, or opt-in stored-coordinate stream with `QW_TIFF_STREAM_FLAG_STORED_ORIENTATION` (caller applies rotation/flip) | `quirewise_tiff_stream_test`; corpus crops/fit references (D) incl. 32768x32768 1 GiB-pixel BigTIFF and real >4 GiB file |
 | Encode | 已实现并实测 | GRAY8, RGB24, GRAY16, RGB48; classic TIFF and BigTIFF; little/big endian; strips and tiles; auto/NONE/Deflate/PackBits/LZW/CCITT G3 1D/2D/G4; predictor 1/2; orientation tag; multi-page | `quirewise_tiff_encode_test`; offline ImageMagick/libtiff cross-checks |
 | Animation | 不支持 (N/A) | TIFF carries no frame timing; multi-page still images only | — |
 | Multi-page | 已实现并实测 | Read and write IFD chains in order; page index = 0-based IFD order; cycle and out-of-range handling; no layers/SubIFDs | `quirewise_tiff_test` (`tiff_multipage_24x16.tif`), `quirewise_tiff_encode_test` (`mp-*`), consumer round trip |
@@ -199,16 +199,30 @@ Semantics (frozen with the Image integration):
   independent half-up reference match byte-for-byte. Other inputs can differ
   by one step between conventions (e.g. a=6,c=1: half-up 43, half-even 42);
   this package always uses the documented round-half-up rule.
-* **Orientation is never applied by the stream path**: a page whose
-  Orientation tag is 2..8 returns `UNSUPPORTED` with `fallback=ORIENTATION`
-  after reading only header/directory bytes. Callers (Image) fall back to an
-  upright whole-page decode. The existing whole-page API keeps applying
-  Orientation 1..8.
+* **Orientation is never applied by the stream path**: with `flags=0` a page
+  whose Orientation tag is 2..8 returns `UNSUPPORTED` with
+  `fallback=ORIENTATION` after reading only header/directory bytes. Callers
+  (Image) fall back to an upright whole-page decode.  An opted-in caller may
+  set `QW_TIFF_STREAM_FLAG_STORED_ORIENTATION`; otherwise-supported
+  Orientation 2..8 pages then report `stream_supported=1`/fallback NONE and
+  decode their stored pixels in stored coordinates (the caller maps display
+  windows and applies the rotation/flip).  `width`/`height` remain stored,
+  `output_width`/`output_height`/`orientation` remain as probed, and
+  `orientation_applied` remains 0 in both modes.  For sampling=2 an
+  orientation-aware caller may also set
+  `QW_TIFF_STREAM_FLAG_DISPLAY_RATIONAL`: on stored axes reversed by the page
+  orientation (x for 2,3,7,8; y for 3,4,6,7) exact half ties use the
+  display-space floor `floor(((2*v+1)*L - 1)/(2*D))`; direct axes and
+  orientations 1/5 are unchanged.  With the usual mirrored stored-tile
+  origin/extents, the returned stored tile followed by caller orientation is
+  exactly the display-space nearest result.  The existing whole-page API keeps
+  applying Orientation 1..8.
 * **Supported stream subset**: strips and tiles, chunky `PlanarConfiguration=1`,
   compression NONE, PackBits, LZW, Deflate (8 and 32946), CCITT G3 (1D/2D) and
   G4, JPEG (6/7, including JPEGTables) - the same block-level subset the whole
-  decoder accepts. CMYK+JPEG (whole-decoder-only conversion) and orientations
-  2..8 return `UNSUPPORTED` + fallback. There is no implicit whole-page
+  decoder accepts. CMYK+JPEG (whole-decoder-only conversion) always returns
+  `UNSUPPORTED` + fallback; orientations 2..8 do so unless the stored-
+  orientation flag is set. There is no implicit whole-page
   fallback inside this API: unsupported layouts are reported, and callers
   decide. The stream path has no 32768/20M-pixel cap; the per-block decoded
   buffer and output buffer are bounded by budgets instead. A single strip or

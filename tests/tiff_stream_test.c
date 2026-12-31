@@ -1208,4 +1208,211 @@ static int test_alpha(void)
     return 0;
 }
 
+#define CHECK_MSG(cond, ...) CHECK(cond)
+
+/* Opt-in stored-coordinate streaming for Orientation 2..8.  With flags=0 the
+ * original refusal stays unchanged; with QW_TIFF_STREAM_FLAG_STORED_ORIENTATION
+ * the stream returns the original stored pixels (no rotation), including
+ * nearest windows and rational fit, in both stateless and session paths. */
+static int test_oriented_stored_opt_in(void)
+{
+    enum { W = 24, H = 16, PIXELS = W * H * 4 };
+    uint8_t pixels[W * H * 3];
+    uint8_t out[PIXELS], ref[PIXELS], sess_out[PIXELS];
+    QwTiffImage stored_ref;
+    QwTiffStreamOptions base, probe_opts;
+    QwTiffStreamProbe probe;
+    QwTiffStreamStats st;
+    QwTiffStreamSession *session = NULL;
+    QwTiffEncodeOptions eo;
+    ReadCtx ctx;
+    uint8_t *encoded = NULL;
+    size_t encoded_size = 0u;
+    unsigned o;
+    int ok = 1;
+
+    fill_rgb(pixels, W, H, 17);
+    memset(&stored_ref, 0, sizeof(stored_ref));
+    stored_ref.pixels = pixels;
+    stored_ref.width = W;
+    stored_ref.height = H;
+    stored_ref.channels = 3u;
+    stored_ref.size = sizeof(pixels);
+    stored_ref.format = QW_TIFF_PIXEL_RGB24;
+    memset(&base, 0, sizeof(base));
+    base.struct_size = sizeof(base);
+
+    for (o = 1u; o <= 8u; ++o) {
+        qwtiff_encode_options_default(&eo);
+        eo.orientation = (uint8_t)o;
+        if (qwtiff_encode_image(&stored_ref, &eo, &encoded, &encoded_size) !=
+            QW_STATUS_OK || encoded == NULL) {
+            fprintf(stderr, "oriented flag: encode o=%u failed\n", o);
+            return 0;
+        }
+        init_ctx(&ctx, encoded, encoded_size);
+        memset(&probe_opts, 0, sizeof(probe_opts));
+        probe_opts.struct_size = sizeof(probe_opts);
+        probe_opts.read_at = plain_read_at;
+        probe_opts.user = &ctx;
+        probe_opts.total_size = (uint64_t)encoded_size;
+        probe_opts.page_index = 0u;
+
+        /* flags=0 keeps the existing orientation refusal. */
+        memset(&probe, 0, sizeof(probe));
+        if (qwtiff_stream_probe(&probe_opts, &probe) != QW_STATUS_OK) {
+            fprintf(stderr, "oriented flag: default probe o=%u failed\n", o);
+            ok = 0;
+        } else if (o == 1u) {
+            CHECK(probe.stream_supported == 1u);
+            CHECK(probe.fallback == QW_TIFF_STREAM_FALLBACK_NONE);
+        } else {
+            CHECK(probe.stream_supported == 0u);
+            CHECK(probe.fallback == QW_TIFF_STREAM_FALLBACK_ORIENTATION);
+        }
+        /* The opt-in probe reports stored geometry and keeps upright dims. */
+        probe_opts.flags = QW_TIFF_STREAM_FLAG_STORED_ORIENTATION;
+        memset(&probe, 0, sizeof(probe));
+        if (qwtiff_stream_probe(&probe_opts, &probe) != QW_STATUS_OK) {
+            fprintf(stderr, "oriented flag: flagged probe o=%u failed\n", o);
+            ok = 0;
+        } else {
+            CHECK(probe.stream_supported == 1u);
+            CHECK(probe.fallback == QW_TIFF_STREAM_FALLBACK_NONE);
+            CHECK(probe.width == W && probe.height == H);
+            CHECK(probe.orientation == o);
+            CHECK(probe.output_width == (o >= 5u ? H : W));
+            CHECK(probe.output_height == (o >= 5u ? W : H));
+            CHECK(probe.working_bytes != 0u);
+        }
+
+        /* flags=0 stateless decode still refuses orientation 2..8. */
+        if (o != 1u) {
+            uint8_t dummy[4];
+            base.flags = 0u;
+            memset(&st, 0, sizeof(st));
+            CHECK_MSG(stream_call(&ctx, &base, 0u, 0u, 0u, 1u, 1u, 0u, 0u, 1u,
+                              0u, 0u, 0, 0, dummy, sizeof(dummy), &st, NULL) ==
+                      QW_STATUS_ERR_UNSUPPORTED &&
+                  st.fallback == QW_TIFF_STREAM_FALLBACK_ORIENTATION,
+                  "oriented flag: default stateless refusal");
+        }
+
+        base.flags = QW_TIFF_STREAM_FLAG_STORED_ORIENTATION;
+        {
+            QwTiffStreamOptions used;
+            memset(out, 0, sizeof(out));
+            memset(ref, 0, sizeof(ref));
+            memset(&st, 0, sizeof(st));
+            CHECK_MSG(stream_call(&ctx, &base, 0u, 0u, 0u, W, H, 0u, 0u, 1u,
+                              0u, 0u, 0, 0, out, sizeof(out), &st, &used) ==
+                      QW_STATUS_OK,
+                  "oriented flag: stored full decode");
+            CHECK(st.path == QW_TIFF_STREAM_PATH_NATIVE_REGION &&
+                  st.fallback == QW_TIFF_STREAM_FALLBACK_NONE &&
+                  st.output_bytes == sizeof(out));
+            reference_window(&stored_ref, &used, W, H, ref);
+            CHECK_MSG(memcmp(out, ref, sizeof(out)) == 0,
+                  "oriented flag: stored pixels are unrotated");
+
+            memset(out, 0, sizeof(out));
+            memset(ref, 0, sizeof(ref));
+            memset(&st, 0, sizeof(st));
+            CHECK_MSG(stream_call(&ctx, &base, 0u, 3u, 2u, 7u, 6u, 5u, 4u, 1u,
+                              0u, 0u, 0, 0, out, 5u * 4u * 4u, &st, &used) ==
+                      QW_STATUS_OK,
+                  "oriented flag: stored crop");
+            reference_window(&stored_ref, &used, 5u, 4u, ref);
+            CHECK_MSG(memcmp(out, ref, 5u * 4u * 4u) == 0,
+                  "oriented flag: stored crop pixels");
+
+            memset(out, 0, sizeof(out));
+            memset(ref, 0, sizeof(ref));
+            memset(&st, 0, sizeof(st));
+            CHECK_MSG(stream_call(&ctx, &base, 0u, 0u, 0u, W, H, 14u, 10u, 2u,
+                              1u, 2u, -1, -1, out, 14u * 10u * 4u, &st, &used) ==
+                      QW_STATUS_OK,
+                  "oriented flag: stored rational fit");
+            reference_window(&stored_ref, &used, 14u, 10u, ref);
+            CHECK_MSG(memcmp(out, ref, 14u * 10u * 4u) == 0,
+                  "oriented flag: stored rational pixels");
+        }
+
+        /* Session decode accepts the flag per call and enforces default
+         * refusal when clear; cached page reuse must still return stored
+         * pixels. */
+        {
+            QwTiffStreamOptions so;
+            memset(&so, 0, sizeof(so));
+            so.struct_size = sizeof(so);
+            so.read_at = plain_read_at;
+            so.user = &ctx;
+            so.total_size = (uint64_t)encoded_size;
+            so.page_index = 0u;
+            so.x = 0u; so.y = 0u;
+            so.width = W; so.height = H;
+            so.sampling = 1u;
+            CHECK_MSG(qwtiff_stream_session_create(&so, &session) == QW_STATUS_OK &&
+                  session != NULL, "oriented flag: session create");
+            if (session != NULL) {
+                memset(sess_out, 0, sizeof(sess_out));
+                memset(&st, 0, sizeof(st));
+                if (o == 1u) {
+                    CHECK_MSG(qwtiff_stream_session_decode(session, &so, sess_out,
+                                                       sizeof(sess_out), &st) ==
+                              QW_STATUS_OK,
+                          "oriented flag: orientation1 session decode");
+                } else {
+                    CHECK_MSG(qwtiff_stream_session_decode(session, &so, sess_out,
+                                                       sizeof(sess_out), &st) ==
+                              QW_STATUS_ERR_UNSUPPORTED &&
+                              st.fallback ==
+                                  QW_TIFF_STREAM_FALLBACK_ORIENTATION,
+                          "oriented flag: session default refusal");
+                }
+                so.flags = QW_TIFF_STREAM_FLAG_STORED_ORIENTATION;
+                memset(sess_out, 0, sizeof(sess_out));
+                CHECK_MSG(qwtiff_stream_session_decode(session, &so, sess_out,
+                                                   sizeof(sess_out), &st) ==
+                          QW_STATUS_OK,
+                      "oriented flag: session stored decode");
+                memset(out, 0, sizeof(out));
+                memset(&st, 0, sizeof(st));
+                CHECK_MSG(stream_call(&ctx, &base, 0u, 0u, 0u, W, H, 0u, 0u,
+                                  1u, 0u, 0u, 0, 0, out, sizeof(out), &st,
+                                  NULL) == QW_STATUS_OK &&
+                      memcmp(sess_out, out, sizeof(out)) == 0,
+                      "oriented flag: session matches stateless stored");
+                so.flags = 0x80000000u;
+                CHECK_MSG(qwtiff_stream_session_decode(session, &so, sess_out,
+                                                   sizeof(sess_out), &st) ==
+                          QW_STATUS_ERR_INVALID_ARGUMENT,
+                      "oriented flag: unknown session flags refused");
+                qwtiff_stream_session_close(session);
+                session = NULL;
+            } else {
+                ok = 0;
+            }
+        }
+        /* Unknown flags are rejected by probe and stateless decode too. */
+        probe_opts.flags = 0x80000000u;
+        CHECK_MSG(qwtiff_stream_probe(&probe_opts, &probe) ==
+                  QW_STATUS_ERR_INVALID_ARGUMENT,
+              "oriented flag: unknown probe flags refused");
+        {
+            uint8_t dummy[4];
+            base.flags = 0x80000000u;
+            CHECK_MSG(stream_call(&ctx, &base, 0u, 0u, 0u, 1u, 1u, 0u, 0u, 1u,
+                              0u, 0u, 0, 0, dummy, sizeof(dummy), &st, NULL) ==
+                      QW_STATUS_ERR_INVALID_ARGUMENT,
+                  "oriented flag: unknown stateless flags refused");
+        }
+        qwtiff_buffer_free(encoded);
+        encoded = NULL;
+        if (!ok) break;
+    }
+    return ok ? 0 : 1;
+}
+
+#include "tiff_stream_display.inc"
 #include "tiff_stream_boundaries.inc"
