@@ -10,9 +10,12 @@
  * (associated alpha), which both paths now return as straight RGBA8 after
  * de-premultiplication (see tiff.h for the formula).
  *
- * Orientation is never applied here: a page whose Orientation tag is 2..8 is
- * refused (UNSUPPORTED, fallback ORIENTATION) so the caller can fall back to
- * an upright whole-page decode. Coordinates are stored (unrotated).
+ * Orientation is never applied here.  Coordinates are stored (unrotated).  By
+ * default a page whose Orientation tag is 2..8 is refused (UNSUPPORTED,
+ * fallback ORIENTATION) so the caller can fall back to an upright whole-page
+ * decode; setting QW_TIFF_STREAM_FLAG_STORED_ORIENTATION opts in to decoding
+ * the stored pixels of otherwise-supported oriented pages, leaving the
+ * rotation/flip to the caller.
  */
 
 #include "tiff_internal.h"
@@ -130,6 +133,7 @@ typedef struct TsAxis {
     int64_t origin;
     uint32_t scaled_n;
     uint32_t lo, hi; /* valid output indices */
+    int reverse_tie; /* display-space tie floor on an orientation-reversed axis */
 } TsAxis;
 
 typedef struct TsRun {
@@ -851,6 +855,18 @@ static QwStatus ts_block_descriptor(TsCtx *ctx, const TsPage *page,
 
 /* ------------------------------------------------------- mapping axes ----- */
 
+static int ts_orientation_reverses_x(uint16_t orientation)
+{
+    return orientation == 2u || orientation == 3u ||
+           orientation == 7u || orientation == 8u;
+}
+
+static int ts_orientation_reverses_y(uint16_t orientation)
+{
+    return orientation == 3u || orientation == 4u ||
+           orientation == 6u || orientation == 7u;
+}
+
 static uint32_t ts_axis_value(const TsAxis *axis, uint32_t output_index)
 {
     if (!axis->rational) {
@@ -872,9 +888,15 @@ static uint32_t ts_axis_value(const TsAxis *axis, uint32_t output_index)
          *   sx = min(W-1, floor((2*scaled+1)*W / (2*dw)))
          * When W*num/den is not an integer, W/dw differs from den/num and
          * the old formula drifted by one source pixel at half-way ties. */
-        value = ((uint64_t)2u * (uint64_t)scaled + 1u) *
-                (uint64_t)axis->src_len /
-                ((uint64_t)2u * (uint64_t)axis->scaled_n);
+        {
+            uint64_t numerator =
+                ((uint64_t)2u * (uint64_t)scaled + 1u) *
+                (uint64_t)axis->src_len;
+            uint64_t denominator =
+                (uint64_t)2u * (uint64_t)axis->scaled_n;
+            value = axis->reverse_tie ? (numerator - 1u) / denominator
+                                      : numerator / denominator;
+        }
         if (value >= axis->src_len) value = (uint64_t)axis->src_len - 1u;
         return (uint32_t)value;
     }
@@ -919,7 +941,7 @@ static void ts_axis_init_nearest(TsAxis *axis, uint32_t start, uint32_t length,
 static void ts_axis_init_rational(TsAxis *axis, uint32_t out_n,
                                   uint32_t src_len, uint32_t num,
                                   uint32_t den, uint32_t scaled_n,
-                                  int64_t origin)
+                                  int64_t origin, int reverse_tie)
 {
     int64_t lo;
     int64_t hi;
@@ -931,6 +953,7 @@ static void ts_axis_init_rational(TsAxis *axis, uint32_t out_n,
     axis->scale_den = den;
     axis->origin = origin;
     axis->scaled_n = scaled_n;
+    axis->reverse_tie = reverse_tie;
     lo = -origin;
     if (lo < 0) lo = 0;
     if (lo > (int64_t)out_n) lo = (int64_t)out_n;
@@ -948,7 +971,9 @@ static QwStatus ts_validate_options(const QwTiffStreamOptions *options,
                                     const char **why)
 {
     if (!options || options->struct_size != sizeof(*options) ||
-        options->flags != 0u || options->reserved != 0u ||
+        (options->flags & ~(QW_TIFF_STREAM_FLAG_STORED_ORIENTATION |
+                            QW_TIFF_STREAM_FLAG_DISPLAY_RATIONAL)) != 0u ||
+        options->reserved != 0u ||
         !options->read_at) {
         if (why) *why = "options";
         return QW_STATUS_ERR_INVALID_ARGUMENT;

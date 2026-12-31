@@ -75,10 +75,18 @@ static QwStatus ts_decode_core(TsCtx *ctx, const QwTiffStreamOptions *options,
         }
         ts_axis_init_rational(&axis_x, out_w, info->width, scale_num,
                               scale_den, (uint32_t)scaled_x,
-                              options->scale_origin_x);
+                              options->scale_origin_x,
+                              (options->flags &
+                               QW_TIFF_STREAM_FLAG_DISPLAY_RATIONAL) != 0u &&
+                                  ts_orientation_reverses_x(
+                                      info->orientation));
         ts_axis_init_rational(&axis_y, out_h, info->height, scale_num,
                               scale_den, (uint32_t)scaled_y,
-                              options->scale_origin_y);
+                              options->scale_origin_y,
+                              (options->flags &
+                               QW_TIFF_STREAM_FLAG_DISPLAY_RATIONAL) != 0u &&
+                                  ts_orientation_reverses_y(
+                                      info->orientation));
         if (axis_x.lo >= axis_x.hi || axis_y.lo >= axis_y.hi) {
             /* Everything transparent: no block is needed or read. */
             if (options->max_working_bytes &&
@@ -372,7 +380,9 @@ QwStatus qwtiff_stream_probe(const QwTiffStreamOptions *options,
     out_probe->index_limit_bytes = QW_TIFF_STREAM_INDEX_LIMIT_BYTES;
     out_probe->session_fixed_bytes = qwtiff_stream_session_fixed_bytes();
     if (!options || options->struct_size != sizeof(*options) ||
-        options->flags != 0u || options->reserved != 0u ||
+        (options->flags & ~(QW_TIFF_STREAM_FLAG_STORED_ORIENTATION |
+                            QW_TIFF_STREAM_FLAG_DISPLAY_RATIONAL)) != 0u ||
+        options->reserved != 0u ||
         !options->read_at) {
         return QW_STATUS_ERR_INVALID_ARGUMENT;
     }
@@ -506,7 +516,8 @@ QwStatus qwtiff_stream_probe(const QwTiffStreamOptions *options,
                              &out_probe->working_bytes)) {
         out_probe->working_bytes = 0u;
     }
-    if (info.orientation != 1u) {
+    if (info.orientation != 1u &&
+        (options->flags & QW_TIFF_STREAM_FLAG_STORED_ORIENTATION) == 0u) {
         out_probe->stream_supported = 0u;
         out_probe->fallback = QW_TIFF_STREAM_FALLBACK_ORIENTATION;
         return QW_STATUS_OK;
@@ -568,7 +579,8 @@ QwStatus qwtiff_decode_region_stream(uint32_t page_index,
                            &page);
     if (status != QW_STATUS_OK) goto done;
     ts_run_from_page(&run, &page);
-    if (page.info.orientation != 1u) {
+    if (page.info.orientation != 1u &&
+        (options->flags & QW_TIFF_STREAM_FLAG_STORED_ORIENTATION) == 0u) {
         orientation_bad = 1;
         status = QW_STATUS_ERR_UNSUPPORTED;
         goto done;
@@ -832,7 +844,8 @@ QwStatus qwtiff_stream_session_decode(QwTiffStreamSession *session,
     {
         TsPage *page = cached ? &cached->page : &temp_page;
         ts_run_from_page(&run, page);
-        if (page->info.orientation != 1u) {
+        if (page->info.orientation != 1u &&
+            (options->flags & QW_TIFF_STREAM_FLAG_STORED_ORIENTATION) == 0u) {
             orientation_bad = 1;
             status = QW_STATUS_ERR_UNSUPPORTED;
             goto done;

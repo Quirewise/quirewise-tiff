@@ -653,7 +653,7 @@ static int test_errors(void)
         CHECK(qwtiff_decode_region_stream(0u, &bad, out, sizeof(out), &st) ==
               QW_STATUS_ERR_INVALID_ARGUMENT);
         bad = o;
-        bad.flags = 1u;
+        bad.flags = 0x80000000u;
         CHECK(qwtiff_decode_region_stream(0u, &bad, out, sizeof(out), &st) ==
               QW_STATUS_ERR_INVALID_ARGUMENT);
         bad = o;
@@ -1115,8 +1115,16 @@ int main(void)
         fprintf(stderr, "alpha tests failed\n");
         failures++;
     }
+    if (test_oriented_stored_opt_in() != 0) {
+        fprintf(stderr, "oriented stored-orientation flag tests failed\n");
+        failures++;
+    }
     if (test_rational_rounding() != 0) {
         fprintf(stderr, "rational rounding tests failed\n");
+        failures++;
+    }
+    if (test_display_rational_ties() != 0) {
+        fprintf(stderr, "display rational tie tests failed\n");
         failures++;
     }
     if (test_virtual_bigtiff() != 0) {

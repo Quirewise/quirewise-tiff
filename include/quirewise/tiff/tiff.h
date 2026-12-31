@@ -305,9 +305,14 @@ typedef int (*QwTiffStreamCancel)(void *user);
  *                        session-cached index bytes (index_bytes).
  *
  * Coordinates / sampling:
- *   - Stored orientation only: a page whose Orientation tag is 2..8 is not
- *     streamed (QW_STATUS_ERR_UNSUPPORTED, fallback ORIENTATION). Callers
- *     apply rotation/flip themselves (Image falls back to upright decode).
+ *   - Coordinates are stored (unrotated) page coordinates.  By default
+ *     (flags == 0) a page whose Orientation tag is 2..8 is not streamed
+ *     (QW_STATUS_ERR_UNSUPPORTED, fallback ORIENTATION) and callers apply
+ *     rotation/flip themselves.  If the caller sets
+ *     QW_TIFF_STREAM_FLAG_STORED_ORIENTATION, otherwise-supported
+ *     Orientation 2..8 pages are accepted and return their stored pixels in
+ *     stored coordinates; the caller remains responsible for applying the
+ *     orientation using probe.orientation and output_width/output_height.
  *   - sampling 0/1: output pixel (ox,oy) maps to
  *       sx = x + min(width-1,  floor((2*ox+1)*width  / (2*out_width)))
  *       sy = y + min(height-1, floor((2*oy+1)*height / (2*out_height)))
@@ -326,8 +331,10 @@ typedef int (*QwTiffStreamCancel)(void *user);
  *     den/num form drifted by one source pixel at half-way ties). The whole
  *     scaled page is mapped; the request window width/height are validated
  *     as a window but do not change the rational mapping (pass the page
- *     dimensions, x=y=0, for standard fit use). Nearest (sampling 0/1) is
- *     unaffected.
+ *     dimensions, x=y=0, for standard fit use).  With
+ *     QW_TIFF_STREAM_FLAG_DISPLAY_RATIONAL and a reversed stored axis, the
+ *     tie choice uses ((2*scaled+1)*L - 1) / (2*D) instead of the old floor;
+ *     see the flag description.  Nearest (sampling 0/1) is unaffected.
  *
  * Output: tightly packed, top-down, straight RGBA8, out_width*out_height*4
  * bytes. The output dimensions are returned in the stats; the caller must
@@ -352,10 +359,28 @@ typedef int (*QwTiffStreamCancel)(void *user);
 
 #define QW_TIFF_STREAM_SAMPLING_NEAREST 1u
 #define QW_TIFF_STREAM_SAMPLING_RATIONAL 2u
+/* Opt in to stored-coordinate streaming for otherwise-supported pages whose
+ * Orientation tag is 2..8.  When clear (0), those pages keep the original
+ * refusal (UNSUPPORTED, fallback ORIENTATION).  The flag never applies the
+ * orientation transform; width/height remain stored and output_width/height
+ * remain the upright geometry. */
+#define QW_TIFF_STREAM_FLAG_STORED_ORIENTATION (1u << 0)
+/* Opt in to display-space nearest-neighbour tie choices for sampling == 2 on
+ * oriented pages.  Intended with QW_TIFF_STREAM_FLAG_STORED_ORIENTATION: the
+ * caller supplies the stored-space tile origin/extents corresponding to a
+ * display-space rational request (as an orientation-aware caller does), TIFF
+ * returns the stored-coordinate tile and the caller applies the orientation.
+ * For stored axes reversed by the page orientation (x for orientations
+ * 2,3,7,8; y for 3,4,6,7), a valid scaled coordinate v maps to
+ *   floor(((2*v+1)*L - 1) / (2*D))
+ * instead of floor((2*v+1)*L / (2*D)); direct axes, orientations 1 and 5 and
+ * all non-sampling-2 requests are unchanged.  This flag alone does not allow
+ * oriented pages: Orientation 2..8 still requires STORED_ORIENTATION. */
+#define QW_TIFF_STREAM_FLAG_DISPLAY_RATIONAL (1u << 1)
 
 typedef struct QwTiffStreamOptions {
     uint32_t struct_size;        /* must be sizeof(QwTiffStreamOptions) */
-    uint32_t flags;              /* must be 0 */
+    uint32_t flags;              /* combinations of the QW_TIFF_STREAM_FLAG_* bits */
     QwTiffStreamReadAt read_at;  /* required */
     void *user;                  /* passed to read_at (and cancel_user default) */
     uint64_t total_size;         /* exact logical input size in bytes */
@@ -439,8 +464,11 @@ typedef struct QwTiffStreamStats {
  * reads). Reads the header, walks the IFD chain to page_index, and fills the
  * page geometry plus stream eligibility. Returns OK when the page directory
  * was parsed; out_probe->stream_supported/fallback then describe the native
- * block path (a supported=0 page is still a readable page). stream_supported
- * does not consider budgets: check working_bytes against max_working_bytes.
+ * block path (a supported=0 page is still a readable page).  With
+ * QW_TIFF_STREAM_FLAG_STORED_ORIENTATION in options->flags, otherwise-
+ * supported Orientation 2..8 pages are eligible for the stored-coordinate
+ * block path. stream_supported does not consider budgets: check
+ * working_bytes against max_working_bytes.
  * page_count is the chain length (cycles -> FORMAT). An out-of-range
  * page_index returns INVALID_ARGUMENT.
  *
@@ -504,7 +532,8 @@ QW_TIFF_API QwStatus qwtiff_stream_probe(const QwTiffStreamOptions *options,
  * the fallback reason (when out_stats is non-NULL).
  *
  * Error mapping: INVALID_ARGUMENT (bad options/window/out_size mismatch),
- * UNSUPPORTED + fallback ORIENTATION (Orientation 2..8) or
+ * UNSUPPORTED + fallback ORIENTATION (Orientation 2..8 without the stored-
+ * orientation flag) or
  * UNSUPPORTED_LAYOUT (layout outside the block subset), RESOURCE_LIMIT +
  * fallback BUDGET_OUTPUT/BUDGET_WORKING (pre-allocation budget refusal, no
  * pixel/block allocation), CANCELLED, IO (reader failure), FORMAT (malformed

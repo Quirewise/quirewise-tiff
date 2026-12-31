@@ -220,9 +220,26 @@ if (qwtiff_stream_probe(&o, &probe) == QW_STATUS_OK && probe.stream_supported) {
 }
 ```
 
-* `probe.stream_supported == 0` with `fallback == QW_TIFF_STREAM_FALLBACK_ORIENTATION`
-  means Orientation is 2..8: apply orientation in your upright fallback path
-  (the stream decoder never rotates). Other fallback values: 1 layout
+* With `o.flags = 0`, `probe.stream_supported == 0` with
+  `fallback == QW_TIFF_STREAM_FALLBACK_ORIENTATION` means Orientation is
+  2..8: apply orientation in your upright fallback path (the stream decoder
+  never rotates).  For otherwise-supported Orientation 2..8 pages an
+  orientation-aware caller may set
+  `o.flags = QW_TIFF_STREAM_FLAG_STORED_ORIENTATION`: probe then reports
+  `stream_supported=1`/fallback NONE and decode returns the stored pixels in
+  stored coordinates; the caller maps its display window and applies the
+  rotation/flip using `probe.orientation`, `probe.width/height` (stored) and
+  `probe.output_width/output_height` (upright).  `orientation_applied` is 0.
+  For display-space rational sampling, also set
+  `o.flags = QW_TIFF_STREAM_FLAG_STORED_ORIENTATION |
+  QW_TIFF_STREAM_FLAG_DISPLAY_RATIONAL`: the caller supplies the mirrored
+  stored-space tile origin/extents for its display-space request, and on
+  stored axes reversed by `probe.orientation` (x for 2,3,7,8; y for 3,4,6,7)
+  exact half ties use `floor(((2*v+1)*L - 1)/(2*D))`.  Direct axes and
+  orientations 1 and 5 are unchanged; applying the orientation to the
+  returned stored tile gives the display-space nearest result.  The flag
+  alone does not permit oriented pages and does not affect sampling 0/1.
+  Other fallback values: 1 layout
   unsupported, 3/4 budget, 5 cancelled, 6 I/O, 7 format (see the header).
 * Windows are in stored coordinates; the output is always 4-channel straight
   RGBA8. `ExtraSamples=1` is de-premultiplied with `a8==0 -> RGB 0`, else
